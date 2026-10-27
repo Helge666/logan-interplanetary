@@ -29,7 +29,8 @@ def main():
     path, t0, t1 = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
     parts = [float(p) for p in sys.argv[4:]]
     sr, x = wavfile.read(path)
-    x = x.astype(np.float64).mean(axis=1) / 32768.0
+    x = x.astype(np.float64)
+    x = (x.mean(axis=1) if x.ndim > 1 else x) / (32768.0 if np.abs(x).max() > 2 else 1.0)
     for fc in parts:
         bw = min(12.0, fc * 0.08)
         fi, am = track(x, sr, fc, bw)

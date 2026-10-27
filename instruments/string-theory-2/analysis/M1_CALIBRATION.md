@@ -33,6 +33,17 @@ Date: 2026-10-27. Reference: `audio/Cello_viola_violin.mp3` (C4–E4–G4: cello
 Listening file (not in Git): `analysis/ab/AB_dry_chord.wav`. Each pair is recording, then render, level-matched:
 cello, cello + viola, cello + viola + violin.
 
+## Listening feedback (Helge, A/B v1) and follow-up measurements
+
+| Observation | Measurement | Conclusion |
+|---|---|---|
+| Tone character close to Kebu | – | dry path confirmed |
+| Kebu "swells in", render starts instantly | Kebu: −38 → −7 dB in 30 ms, full level after 100–120 ms → RC attack τ ≈ 30 ms; render used attack 0 (τ = 2 ms) | both correct; Kebu's attack slider was slightly open (≈ 4/10). A/B v2 uses attack 4.1 |
+| Kebu floats/wobbles a bit more ("analog") | render: exactly 0 pitch/AM modulation. Kebu dry: 0.1–0.4 cent pitch RMS, 0.2–0.3 dB AM, 20 ms level std 0.58 dB (render 0.47 dB). Chord tuning differs from the MK50240 prediction by 1.5–3 cent (E–C interval −1.4 c measured vs +1.8 c model) → different beat rates inside the chord | M4: subtle oscillator drift/jitter, supply-ripple modulation, noise; investigate the divisor table / per-unit tuning offsets |
+| Kebu seems to have EQ on the highs | harmonic energy 2–12 kHz matches within 0.4–1.8 dB; >12 kHz render −5.7 dB; noise floor between partials 40–54 dB higher in Kebu | no EQ on this file: it is hiss/noise (+ MP3); M4 noise model |
+
+Listening file v2: `analysis/ab/AB_dry_chord_v2.wav` (attack matched).
+
 ## Tests and performance
 
 - 7 unit tests (Windows + Linux): footage mapping, tuning, sample-rate invariance (44.1/48/96/192 kHz,
