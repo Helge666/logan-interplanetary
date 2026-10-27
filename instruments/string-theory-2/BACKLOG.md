@@ -5,8 +5,10 @@ Open points that are known and parked on purpose. Most recent first.
 ## Sound
 
 - **ORCH similarity to Kebu (parked 2026-10-27).** All ORCH variants are only partly similar to Kebu's unit.
-  Ear test `analysis/ab/AB_orch_variants.wav`: Helge rated "variant 2" closest (to confirm: clip 2 = A,
-  current, or variant B = violin 6). Details in `analysis/M2_CALIBRATION.md`. Ideas:
+  Ear test `analysis/ab/AB_orch_variants.wav`: Helge rated "variant 2" closest, but it is ambiguous whether that
+  means clip 2 (A, current) or variant B (violin 6). Redo it unambiguously: one file per variant, each Kebu then
+  that variant, file name stating the variant (e.g. `AB_orch_A_current.wav`, `AB_orch_B_violin6.wav`).
+  Details in `analysis/M2_CALIBRATION.md`. Ideas:
   - ORCH preset values beyond the drawbars (envelope part of the preset)
   - phase relations between registers at shared partials (E5 outlier)
   - the unit-tolerance controls of M4 (BBD line spread, trimmer emulation)
