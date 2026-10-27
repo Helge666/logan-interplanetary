@@ -82,6 +82,7 @@ bool applySetting (logan::EngineParams& p, const std::string& name, double v)
     if (name == "bass_bass") return p.bassLevel = v / 10.0, true;
     if (name == "bass_perc") return p.percLevel = v / 10.0, true;
     if (name == "stereo") return p.stereo = v > 0.5, true;
+    if (name == "line_spread") return p.lineSpread = v / 1000.0, true; // ms
     if (name == "tau_scale") return p.tauScale = v, true;
     return false;
 }

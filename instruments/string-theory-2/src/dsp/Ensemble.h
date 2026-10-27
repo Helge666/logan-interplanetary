@@ -106,6 +106,10 @@ public:
         phSlow = phFast = 0.0;
     }
 
+    // Centre-delay spread between the lines (seconds): line 0 -spread, line 1 0, line 2 +spread.
+    // Models the clock tolerances of the three BBD clock oscillators.
+    void setSpread (double seconds) { spread = seconds; }
+
     // depthScale: (slow, fast) multipliers of the measured depths (mode dependent).
     // Writes the three line outputs into out.
     void process (double x, double slowScale, double fastScale, std::array<double, kLines>& out)
@@ -113,7 +117,7 @@ public:
         for (int i = 0; i < kLines; ++i)
         {
             const double ph = 2.0 * kPi * i / 3.0;
-            const double d = ens::kCenterDelay + slowScale * ens::kDepthSlow * std::sin (phSlow + ph)
+            const double d = ens::kCenterDelay + (i - 1) * spread + slowScale * ens::kDepthSlow * std::sin (phSlow + ph)
                              + fastScale * ens::kDepthFast * std::sin (phFast + ph);
             out[(size_t) i] = lines[(size_t) i].process (x, d);
         }
@@ -126,5 +130,6 @@ private:
     double sr = 48000.0;
     std::array<BbdLine, kLines> lines;
     double phSlow = 0.0, phFast = 0.0, dSlow = 0.0, dFast = 0.0;
+    double spread = 0.0;
 };
 } // namespace logan

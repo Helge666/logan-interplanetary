@@ -57,6 +57,29 @@ structure within a few dB for h1–h8; the bass is a bit too dark above h9.
 Listening file (not in Git): `analysis/ab/AB_modes.wav`. For each mode O, ACC, SOLO, ORCH, ORGAN it plays the
 recording, then the render, level-matched.
 
+## Listening feedback: ORCH "one partial slightly too loud"
+
+Helge heard it only in ORCH. Partial-by-partial comparison (`analysis/orch_partials.py`):
+
+- The most prominent difference is **E5 (659 Hz)**: the violin fundamental of the E key, which is also the viola's
+  2nd and the cello's 4th harmonic. It is about 15 dB louder in the render. **C5, however, is 6 dB softer**,
+  and G5 is +7 dB.
+- Changing the ORCH register mix barely moves it: violin 8.5 → 5 gives E5 +15.7 → +12.9 dB; reducing the
+  cello changes nothing.
+- A centre-delay spread between the three BBD lines (clock tolerances, `EngineParams::lineSpread`) doesn't
+  remove it either. With 0.15 ms, O improves from 1.04 to 0.94 dB and ORGAN from 1.67 to 0.98 dB, but the
+  pitch modulation at 262 Hz moves away from Kebu's.
+- Kebu's other measurements also show frequency-specific carrier cancellations, e.g. G3·9 at −79 dB, that no
+  global model parameter reproduces. A fit of per-line delays is not consistent between O and ORGAN.
+
+**Conclusion:** most likely a property of Kebu's individual unit: trimmer settings (R4–R6 BBD input levels,
+R22/R23 LFO amplitudes) and component tolerances that change the phase relations between registers and lines.
+Not a systematic model error. **The model stays unchanged**; `lineSpread` stays at 0 and is kept as a hook for the
+unit-tolerance controls (M4).
+
+Ear test (not in Git): `analysis/ab/AB_orch_variants.wav`. It plays Kebu ORCH, then our ORCH (A, current), then
+the ORCH mix with violin at 6 (B), then A with a 0.15 ms line spread (C).
+
 ## Tests and performance
 
 - 10 unit tests on Windows and Linux. New: the ensemble is sample-rate invariant (band levels within 0.75 dB,

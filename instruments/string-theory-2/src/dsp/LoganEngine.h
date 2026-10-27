@@ -101,6 +101,7 @@ struct EngineParams
     Mode mode = Mode::O;
     double bassLevel = 0.0, percLevel = 0.0; // drawbar travel 0..1 (Mod. 118)
     bool stereo = false;                     // spread the three BBD lines left / right / centre (not original)
+    double lineSpread = 0.0;                 // centre-delay tolerance between the BBD lines (seconds)
 
     // Calibration scales for the keying cell waveform (1 = values from Components.h).
     double pulseScale = 1.0;
@@ -176,6 +177,7 @@ public:
                                                                    : params.drawbar[(size_t) sec][(size_t) f]);
         bassGain = mode::kBassGain * Register::taper (params.bassLevel);
         percGain = mode::kPercGain * Register::taper (params.percLevel);
+        ensemble.setSpread (params.lineSpread);
         updateEnvelopeCoefficients();
     }
     const EngineParams& getParams() const { return params; }
