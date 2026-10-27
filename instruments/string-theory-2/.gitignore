@@ -1,0 +1,23 @@
+# Build output
+/build/
+/out/
+/.vs/
+/.vscode/
+/.idea/
+CMakeUserPresets.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Renders and temporary analysis output
+*.wav
+analysis/*.npy
+
+# Third-party reference material (not ours to redistribute; keep locally only)
+/audio/
+/original_emulation/
+/documentation/
+/reverse_engineering/schematic.osm
+/reverse_engineering/code_blocks/*.bin
+*.log

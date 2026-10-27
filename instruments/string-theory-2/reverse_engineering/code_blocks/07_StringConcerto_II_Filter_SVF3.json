@@ -1,0 +1,164 @@
+{
+ "path": "StringConcerto_II/Filter/SVF3",
+ "offset": 1094901,
+ "ins": [
+  "input",
+  "cutoff",
+  "resonance"
+ ],
+ "outs": [
+  "lowpass"
+ ],
+ "vars": [
+  {
+   "kind": "float",
+   "name": "rez",
+   "init": 0.0,
+   "data_off": 30224
+  },
+  {
+   "kind": "float",
+   "name": "f",
+   "init": 0.0,
+   "data_off": 30240
+  },
+  {
+   "kind": "float",
+   "name": "lp1",
+   "init": 0.0,
+   "data_off": 30256
+  },
+  {
+   "kind": "float",
+   "name": "hp1",
+   "init": 0.0,
+   "data_off": 30272
+  },
+  {
+   "kind": "float",
+   "name": "bp1",
+   "init": 0.0,
+   "data_off": 30288
+  },
+  {
+   "kind": "float",
+   "name": "multi",
+   "init": 0.0,
+   "data_off": 30304
+  },
+  {
+   "kind": "float",
+   "name": "x",
+   "init": 0.0,
+   "data_off": 30320
+  },
+  {
+   "kind": "float",
+   "name": "x2",
+   "init": 0.0,
+   "data_off": 30336
+  },
+  {
+   "kind": "float",
+   "name": "x3",
+   "init": 0.0,
+   "data_off": 30352
+  },
+  {
+   "kind": "float",
+   "name": "x5",
+   "init": 0.0,
+   "data_off": 30368
+  },
+  {
+   "kind": "float",
+   "name": "x7",
+   "init": 0.0,
+   "data_off": 30384
+  },
+  {
+   "kind": "float",
+   "name": "F0P333333",
+   "init": 0.33333298563957214,
+   "data_off": 30400
+  },
+  {
+   "kind": "float",
+   "name": "F1",
+   "init": 1.0,
+   "data_off": 30416
+  },
+  {
+   "kind": "float",
+   "name": "F0P000453515",
+   "init": 0.00045351500739343464,
+   "data_off": 30432
+  },
+  {
+   "kind": "float",
+   "name": "F3P14159",
+   "init": 3.141590118408203,
+   "data_off": 30448
+  },
+  {
+   "kind": "float",
+   "name": "F0P0263158",
+   "init": 0.026315800845623016,
+   "data_off": 30464
+  },
+  {
+   "kind": "float",
+   "name": "F2",
+   "init": 2.0,
+   "data_off": 30480
+  },
+  {
+   "kind": "float",
+   "name": "F0P166667",
+   "init": 0.16666699945926666,
+   "data_off": 30496
+  },
+  {
+   "kind": "float",
+   "name": "F0P00833333",
+   "init": 0.008333330042660236,
+   "data_off": 30512
+  },
+  {
+   "kind": "float",
+   "name": "F0P000198413",
+   "init": 0.00019841300672851503,
+   "data_off": 30528
+  },
+  {
+   "kind": "float",
+   "name": "F1eM009",
+   "init": 9.999999717180685e-10,
+   "data_off": 30544
+  },
+  {
+   "kind": "float",
+   "name": "resonance",
+   "init": 0.0,
+   "data_off": 30208
+  },
+  {
+   "kind": "float",
+   "name": "cutoff",
+   "init": 0.0,
+   "data_off": 29920
+  },
+  {
+   "kind": "float",
+   "name": "input",
+   "init": 0.0,
+   "data_off": 4544
+  },
+  {
+   "kind": "float",
+   "name": "lowpass",
+   "init": 0.0,
+   "data_off": 4528
+  }
+ ]
+}

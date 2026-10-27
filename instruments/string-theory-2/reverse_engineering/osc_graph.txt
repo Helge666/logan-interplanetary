@@ -1,0 +1,717 @@
+=== /StringConcerto_II/OSC   (@0x168ca1)
+  #0   Module '36-108'
+  #1   OUT 'Viola Treble'
+  #2   BusGroup (6, 1086324736)
+  #3   OUT 'Viola Bass'
+  #4   String
+  #5   BusGroup (7, 1086324736)
+  #6   String
+  #7   OUT 'Violin Treble'
+  #8   OUT 'Violin Bass'
+  #9   OUT 'Cello Treble'
+  #10  OUT 'Cello Bass'
+  #11  BusGroup (6, 1086324736)
+  #12  String
+  #13  BusGroup (7, 1086324736)
+  #14  String
+  #15  BusGroup (6, 1086324736)
+  #16  String
+  #17  BusGroup (7, 1086324736)
+  #18  String
+    #5.0 BusGroup (7, 1086324736)  -->  #1.0 OUT 'Viola Treble'
+    #4.0 String  -->  #2.0 BusGroup (6, 1086324736)
+    #2.0 BusGroup (6, 1086324736)  -->  #3.0 OUT 'Viola Bass'
+    #6.0 String  -->  #5.0 BusGroup (7, 1086324736)
+    #0.11 Module '36-108'  -->  #5.7 BusGroup (7, 1086324736)
+    #0.10 Module '36-108'  -->  #5.6 BusGroup (7, 1086324736)
+    #0.9 Module '36-108'  -->  #5.5 BusGroup (7, 1086324736)
+    #0.7 Module '36-108'  -->  #5.4 BusGroup (7, 1086324736)
+    #0.6 Module '36-108'  -->  #5.3 BusGroup (7, 1086324736)
+    #0.5 Module '36-108'  -->  #5.2 BusGroup (7, 1086324736)
+    #0.4 Module '36-108'  -->  #5.1 BusGroup (7, 1086324736)
+    #0.12 Module '36-108'  -->  #2.1 BusGroup (6, 1086324736)
+    #0.13 Module '36-108'  -->  #2.2 BusGroup (6, 1086324736)
+    #0.14 Module '36-108'  -->  #2.3 BusGroup (6, 1086324736)
+    #0.15 Module '36-108'  -->  #2.4 BusGroup (6, 1086324736)
+    #0.16 Module '36-108'  -->  #2.5 BusGroup (6, 1086324736)
+    #0.17 Module '36-108'  -->  #2.6 BusGroup (6, 1086324736)
+    #12.0 String  -->  #11.0 BusGroup (6, 1086324736)
+    #14.0 String  -->  #13.0 BusGroup (7, 1086324736)
+    #0.9 Module '36-108'  -->  #13.2 BusGroup (7, 1086324736)
+    #0.8 Module '36-108'  -->  #13.1 BusGroup (7, 1086324736)
+    #0.10 Module '36-108'  -->  #13.3 BusGroup (7, 1086324736)
+    #0.11 Module '36-108'  -->  #13.4 BusGroup (7, 1086324736)
+    #0.12 Module '36-108'  -->  #13.5 BusGroup (7, 1086324736)
+    #0.13 Module '36-108'  -->  #13.6 BusGroup (7, 1086324736)
+    #0.14 Module '36-108'  -->  #13.7 BusGroup (7, 1086324736)
+    #0.15 Module '36-108'  -->  #11.1 BusGroup (6, 1086324736)
+    #0.16 Module '36-108'  -->  #11.2 BusGroup (6, 1086324736)
+    #0.17 Module '36-108'  -->  #11.3 BusGroup (6, 1086324736)
+    #0.18 Module '36-108'  -->  #11.4 BusGroup (6, 1086324736)
+    #0.19 Module '36-108'  -->  #11.5 BusGroup (6, 1086324736)
+    #0.20 Module '36-108'  -->  #11.6 BusGroup (6, 1086324736)
+    #11.0 BusGroup (6, 1086324736)  -->  #10.0 OUT 'Cello Bass'
+    #13.0 BusGroup (7, 1086324736)  -->  #9.0 OUT 'Cello Treble'
+    #16.0 String  -->  #15.0 BusGroup (6, 1086324736)
+    #18.0 String  -->  #17.0 BusGroup (7, 1086324736)
+    #0.0 Module '36-108'  -->  #17.1 BusGroup (7, 1086324736)
+    #0.1 Module '36-108'  -->  #17.2 BusGroup (7, 1086324736)
+    #0.2 Module '36-108'  -->  #17.3 BusGroup (7, 1086324736)
+    #0.3 Module '36-108'  -->  #17.4 BusGroup (7, 1086324736)
+    #0.5 Module '36-108'  -->  #17.5 BusGroup (7, 1086324736)
+    #0.6 Module '36-108'  -->  #17.6 BusGroup (7, 1086324736)
+    #0.7 Module '36-108'  -->  #17.7 BusGroup (7, 1086324736)
+    #0.9 Module '36-108'  -->  #15.1 BusGroup (6, 1086324736)
+    #0.10 Module '36-108'  -->  #15.2 BusGroup (6, 1086324736)
+    #0.11 Module '36-108'  -->  #15.3 BusGroup (6, 1086324736)
+    #0.12 Module '36-108'  -->  #15.4 BusGroup (6, 1086324736)
+    #0.13 Module '36-108'  -->  #15.5 BusGroup (6, 1086324736)
+    #0.14 Module '36-108'  -->  #15.6 BusGroup (6, 1086324736)
+    #17.0 BusGroup (7, 1086324736)  -->  #7.0 OUT 'Violin Treble'
+    #15.0 BusGroup (6, 1086324736)  -->  #8.0 OUT 'Violin Bass'
+
+=== /StringConcerto_II/OSC/36-108   (@0x168cb6)
+  #0   OUT '92-95'
+  #1   OUT '88-91'
+  #2   OUT '84-87'
+  #3   DynRamp
+  #4   DynRamp
+  #5   DynRamp
+  #6   DynRamp
+  #7   DynRamp
+  #8   DynRamp
+  #9   DynRamp
+  #10  DynRamp
+  #11  DynRamp
+  #12  DynRamp
+  #13  DynRamp
+  #14  Pack
+  #15  Pack
+  #16  Pack
+  #17  DynRamp
+  #18  FloatPitchToFreq
+  #19  Float = 84
+  #20  FloatPitchToFreq
+  #21  Float = 85
+  #22  FloatPitchToFreq
+  #23  Float = 86
+  #24  FloatPitchToFreq
+  #25  Float = 87
+  #26  FloatPitchToFreq
+  #27  Float = 88
+  #28  FloatPitchToFreq
+  #29  Float = 89
+  #30  FloatPitchToFreq
+  #31  Float = 90
+  #32  FloatPitchToFreq
+  #33  Float = 91
+  #34  FloatPitchToFreq
+  #35  Float = 92
+  #36  FloatPitchToFreq
+  #37  Float = 93
+  #38  FloatPitchToFreq
+  #39  Float = 94
+  #40  FloatPitchToFreq
+  #41  Float = 95
+  #42  DynRamp
+  #43  FloatPitchToFreq
+  #44  Float = 96
+  #45  OUT '96'
+  #46  OUT '80-83'
+  #47  OUT '76-79'
+  #48  OUT '72-75'
+  #49  DynRamp
+  #50  DynRamp
+  #51  DynRamp
+  #52  DynRamp
+  #53  DynRamp
+  #54  DynRamp
+  #55  DynRamp
+  #56  DynRamp
+  #57  DynRamp
+  #58  DynRamp
+  #59  DynRamp
+  #60  Pack
+  #61  Pack
+  #62  Pack
+  #63  DynRamp
+  #64  FloatPitchToFreq
+  #65  Float = 72
+  #66  FloatPitchToFreq
+  #67  Float = 73
+  #68  FloatPitchToFreq
+  #69  Float = 74
+  #70  FloatPitchToFreq
+  #71  Float = 75
+  #72  FloatPitchToFreq
+  #73  Float = 76
+  #74  FloatPitchToFreq
+  #75  Float = 77
+  #76  FloatPitchToFreq
+  #77  Float = 78
+  #78  FloatPitchToFreq
+  #79  Float = 79
+  #80  FloatPitchToFreq
+  #81  Float = 80
+  #82  FloatPitchToFreq
+  #83  Float = 81
+  #84  FloatPitchToFreq
+  #85  Float = 82
+  #86  FloatPitchToFreq
+  #87  Float = 83
+  #88  DynRamp
+  #89  DynRamp
+  #90  DynRamp
+  #91  Pack
+  #92  DynRamp
+  #93  OUT '68-71'
+  #94  OUT '64-67'
+  #95  OUT '60-63'
+  #96  DynRamp
+  #97  DynRamp
+  #98  DynRamp
+  #99  Pack
+  #100 DynRamp
+  #101 DynRamp
+  #102 DynRamp
+  #103 DynRamp
+  #104 Pack
+  #105 DynRamp
+  #106 FloatPitchToFreq
+  #107 Float = 60
+  #108 FloatPitchToFreq
+  #109 Float = 61
+  #110 FloatPitchToFreq
+  #111 Float = 62
+  #112 FloatPitchToFreq
+  #113 Float = 63
+  #114 FloatPitchToFreq
+  #115 Float = 64
+  #116 FloatPitchToFreq
+  #117 Float = 65
+  #118 FloatPitchToFreq
+  #119 Float = 66
+  #120 FloatPitchToFreq
+  #121 Float = 67
+  #122 FloatPitchToFreq
+  #123 Float = 68
+  #124 FloatPitchToFreq
+  #125 Float = 69
+  #126 FloatPitchToFreq
+  #127 Float = 70
+  #128 FloatPitchToFreq
+  #129 Float = 71
+  #130 DynRamp
+  #131 DynRamp
+  #132 DynRamp
+  #133 Pack
+  #134 DynRamp
+  #135 OUT '56-59'
+  #136 OUT '52-55'
+  #137 OUT '48-51'
+  #138 DynRamp
+  #139 DynRamp
+  #140 DynRamp
+  #141 Pack
+  #142 DynRamp
+  #143 DynRamp
+  #144 DynRamp
+  #145 DynRamp
+  #146 Pack
+  #147 FloatPitchToFreq
+  #148 Float = 48
+  #149 FloatPitchToFreq
+  #150 Float = 49
+  #151 FloatPitchToFreq
+  #152 Float = 50
+  #153 FloatPitchToFreq
+  #154 Float = 51
+  #155 FloatPitchToFreq
+  #156 Float = 52
+  #157 FloatPitchToFreq
+  #158 Float = 53
+  #159 FloatPitchToFreq
+  #160 Float = 54
+  #161 FloatPitchToFreq
+  #162 Float = 55
+  #163 FloatPitchToFreq
+  #164 Float = 56
+  #165 FloatPitchToFreq
+  #166 Float = 57
+  #167 FloatPitchToFreq
+  #168 Float = 58
+  #169 FloatPitchToFreq
+  #170 Float = 59
+  #171 WirelessIn 'C'
+  #172 WirelessIn 'C'
+  #173 WirelessIn 'C'
+  #174 WirelessIn 'C'
+  #175 WirelessIn 'C'
+  #176 WirelessIn 'C#'
+  #177 WirelessIn 'C#'
+  #178 WirelessIn 'C#'
+  #179 WirelessIn 'C#'
+  #180 WirelessIn 'D'
+  #181 WirelessIn 'D'
+  #182 WirelessIn 'D'
+  #183 WirelessIn 'D'
+  #184 WirelessIn 'D#'
+  #185 WirelessIn 'D#'
+  #186 WirelessIn 'D#'
+  #187 WirelessIn 'D#'
+  #188 WirelessIn 'E'
+  #189 WirelessIn 'E'
+  #190 WirelessIn 'E'
+  #191 WirelessIn 'E'
+  #192 WirelessIn 'F'
+  #193 WirelessIn 'F'
+  #194 WirelessIn 'F'
+  #195 WirelessIn 'F'
+  #196 WirelessIn 'F#'
+  #197 WirelessIn 'F#'
+  #198 WirelessIn 'F#'
+  #199 WirelessIn 'F#'
+  #200 WirelessIn 'G'
+  #201 WirelessIn 'G'
+  #202 WirelessIn 'G'
+  #203 WirelessIn 'G'
+  #204 WirelessIn 'G#'
+  #205 WirelessIn 'G#'
+  #206 WirelessIn 'G#'
+  #207 WirelessIn 'G#'
+  #208 WirelessIn 'A'
+  #209 WirelessIn 'A'
+  #210 WirelessIn 'A'
+  #211 WirelessIn 'A'
+  #212 WirelessIn 'A#'
+  #213 WirelessIn 'A#'
+  #214 WirelessIn 'A#'
+  #215 WirelessIn 'A#'
+  #216 WirelessIn 'B'
+  #217 WirelessIn 'B'
+  #218 WirelessIn 'B'
+  #219 WirelessIn 'B'
+  #220 DynRamp
+  #221 DynRamp
+  #222 DynRamp
+  #223 DynRamp
+  #224 Pack
+  #225 DynRamp
+  #226 DynRamp
+  #227 DynRamp
+  #228 DynRamp
+  #229 Pack
+  #230 DynRamp
+  #231 DynRamp
+  #232 DynRamp
+  #233 DynRamp
+  #234 Pack
+  #235 FloatPitchToFreq
+  #236 Float = 36
+  #237 FloatPitchToFreq
+  #238 Float = 37
+  #239 FloatPitchToFreq
+  #240 Float = 38
+  #241 FloatPitchToFreq
+  #242 Float = 39
+  #243 FloatPitchToFreq
+  #244 Float = 40
+  #245 FloatPitchToFreq
+  #246 Float = 41
+  #247 FloatPitchToFreq
+  #248 Float = 42
+  #249 FloatPitchToFreq
+  #250 Float = 43
+  #251 FloatPitchToFreq
+  #252 Float = 44
+  #253 FloatPitchToFreq
+  #254 Float = 45
+  #255 FloatPitchToFreq
+  #256 Float = 46
+  #257 FloatPitchToFreq
+  #258 Float = 47
+  #259 WirelessIn 'C'
+  #260 WirelessIn 'C#'
+  #261 WirelessIn 'D'
+  #262 WirelessIn 'D#'
+  #263 WirelessIn 'E'
+  #264 WirelessIn 'F'
+  #265 WirelessIn 'F#'
+  #266 WirelessIn 'G'
+  #267 WirelessIn 'G#'
+  #268 WirelessIn 'A'
+  #269 WirelessIn 'A#'
+  #270 WirelessIn 'B'
+  #271 DynRamp
+  #272 OUT '44-47'
+  #273 OUT '40-43'
+  #274 OUT '36-39'
+  #275 OUT '84'
+  #276 OUT '104-107'
+  #277 OUT '100-103'
+  #278 OUT '96-99'
+  #279 OUT '108'
+  #280 DynRamp
+  #281 DynRamp
+  #282 DynRamp
+  #283 DynRamp
+  #284 DynRamp
+  #285 DynRamp
+  #286 DynRamp
+  #287 DynRamp
+  #288 DynRamp
+  #289 DynRamp
+  #290 DynRamp
+  #291 Pack
+  #292 Pack
+  #293 Pack
+  #294 FloatPitchToFreq
+  #295 Float = 97
+  #296 FloatPitchToFreq
+  #297 Float = 98
+  #298 FloatPitchToFreq
+  #299 Float = 99
+  #300 FloatPitchToFreq
+  #301 Float = 100
+  #302 FloatPitchToFreq
+  #303 Float = 101
+  #304 FloatPitchToFreq
+  #305 Float = 102
+  #306 FloatPitchToFreq
+  #307 Float = 103
+  #308 FloatPitchToFreq
+  #309 Float = 104
+  #310 FloatPitchToFreq
+  #311 Float = 105
+  #312 FloatPitchToFreq
+  #313 Float = 106
+  #314 FloatPitchToFreq
+  #315 Float = 107
+  #316 DynRamp
+  #317 FloatPitchToFreq
+  #318 Float = 108
+  #319 WirelessIn 'C'
+  #320 WirelessIn 'C#'
+  #321 WirelessIn 'D'
+  #322 WirelessIn 'D#'
+  #323 WirelessIn 'E'
+  #324 WirelessIn 'F'
+  #325 WirelessIn 'F#'
+  #326 WirelessIn 'G'
+  #327 WirelessIn 'G#'
+  #328 WirelessIn 'A'
+  #329 WirelessIn 'A#'
+  #330 WirelessIn 'B'
+    #4.0 DynRamp  -->  #14.0 Pack
+    #5.0 DynRamp  -->  #14.1 Pack
+    #7.0 DynRamp  -->  #14.3 Pack
+    #6.0 DynRamp  -->  #14.2 Pack
+    #14.0 Pack  -->  #0.0 OUT '92-95'
+    #3.0 DynRamp  -->  #15.0 Pack
+    #8.0 DynRamp  -->  #15.1 Pack
+    #9.0 DynRamp  -->  #15.2 Pack
+    #10.0 DynRamp  -->  #15.3 Pack
+    #15.0 Pack  -->  #1.0 OUT '88-91'
+    #12.0 DynRamp  -->  #16.1 Pack
+    #11.0 DynRamp  -->  #16.0 Pack
+    #13.0 DynRamp  -->  #16.2 Pack
+    #17.0 DynRamp  -->  #16.3 Pack
+    #16.0 Pack  -->  #2.0 OUT '84-87'
+    #19.0 Float = 84  -->  #18.0 FloatPitchToFreq
+    #21.0 Float = 85  -->  #20.0 FloatPitchToFreq
+    #23.0 Float = 86  -->  #22.0 FloatPitchToFreq
+    #25.0 Float = 87  -->  #24.0 FloatPitchToFreq
+    #27.0 Float = 88  -->  #26.0 FloatPitchToFreq
+    #29.0 Float = 89  -->  #28.0 FloatPitchToFreq
+    #31.0 Float = 90  -->  #30.0 FloatPitchToFreq
+    #33.0 Float = 91  -->  #32.0 FloatPitchToFreq
+    #35.0 Float = 92  -->  #34.0 FloatPitchToFreq
+    #37.0 Float = 93  -->  #36.0 FloatPitchToFreq
+    #39.0 Float = 94  -->  #38.0 FloatPitchToFreq
+    #41.0 Float = 95  -->  #40.0 FloatPitchToFreq
+    #44.0 Float = 96  -->  #43.0 FloatPitchToFreq
+    #42.0 DynRamp  -->  #45.0 OUT '96'
+    #60.0 Pack  -->  #46.0 OUT '80-83'
+    #61.0 Pack  -->  #47.0 OUT '76-79'
+    #62.0 Pack  -->  #48.0 OUT '72-75'
+    #50.0 DynRamp  -->  #60.0 Pack
+    #51.0 DynRamp  -->  #60.1 Pack
+    #52.0 DynRamp  -->  #60.2 Pack
+    #53.0 DynRamp  -->  #60.3 Pack
+    #49.0 DynRamp  -->  #61.0 Pack
+    #54.0 DynRamp  -->  #61.1 Pack
+    #55.0 DynRamp  -->  #61.2 Pack
+    #56.0 DynRamp  -->  #61.3 Pack
+    #57.0 DynRamp  -->  #62.0 Pack
+    #58.0 DynRamp  -->  #62.1 Pack
+    #59.0 DynRamp  -->  #62.2 Pack
+    #63.0 DynRamp  -->  #62.3 Pack
+    #65.0 Float = 72  -->  #64.0 FloatPitchToFreq
+    #67.0 Float = 73  -->  #66.0 FloatPitchToFreq
+    #69.0 Float = 74  -->  #68.0 FloatPitchToFreq
+    #71.0 Float = 75  -->  #70.0 FloatPitchToFreq
+    #73.0 Float = 76  -->  #72.0 FloatPitchToFreq
+    #75.0 Float = 77  -->  #74.0 FloatPitchToFreq
+    #77.0 Float = 78  -->  #76.0 FloatPitchToFreq
+    #79.0 Float = 79  -->  #78.0 FloatPitchToFreq
+    #81.0 Float = 80  -->  #80.0 FloatPitchToFreq
+    #83.0 Float = 81  -->  #82.0 FloatPitchToFreq
+    #85.0 Float = 82  -->  #84.0 FloatPitchToFreq
+    #87.0 Float = 83  -->  #86.0 FloatPitchToFreq
+    #88.0 DynRamp  -->  #91.0 Pack
+    #89.0 DynRamp  -->  #91.1 Pack
+    #90.0 DynRamp  -->  #91.2 Pack
+    #92.0 DynRamp  -->  #91.3 Pack
+    #91.0 Pack  -->  #93.0 OUT '68-71'
+    #99.0 Pack  -->  #94.0 OUT '64-67'
+    #104.0 Pack  -->  #95.0 OUT '60-63'
+    #96.0 DynRamp  -->  #99.0 Pack
+    #97.0 DynRamp  -->  #99.1 Pack
+    #98.0 DynRamp  -->  #99.2 Pack
+    #100.0 DynRamp  -->  #99.3 Pack
+    #101.0 DynRamp  -->  #104.0 Pack
+    #102.0 DynRamp  -->  #104.1 Pack
+    #103.0 DynRamp  -->  #104.2 Pack
+    #105.0 DynRamp  -->  #104.3 Pack
+    #107.0 Float = 60  -->  #106.0 FloatPitchToFreq
+    #109.0 Float = 61  -->  #108.0 FloatPitchToFreq
+    #111.0 Float = 62  -->  #110.0 FloatPitchToFreq
+    #113.0 Float = 63  -->  #112.0 FloatPitchToFreq
+    #115.0 Float = 64  -->  #114.0 FloatPitchToFreq
+    #117.0 Float = 65  -->  #116.0 FloatPitchToFreq
+    #119.0 Float = 66  -->  #118.0 FloatPitchToFreq
+    #121.0 Float = 67  -->  #120.0 FloatPitchToFreq
+    #123.0 Float = 68  -->  #122.0 FloatPitchToFreq
+    #125.0 Float = 69  -->  #124.0 FloatPitchToFreq
+    #127.0 Float = 70  -->  #126.0 FloatPitchToFreq
+    #129.0 Float = 71  -->  #128.0 FloatPitchToFreq
+    #130.0 DynRamp  -->  #133.0 Pack
+    #131.0 DynRamp  -->  #133.1 Pack
+    #132.0 DynRamp  -->  #133.2 Pack
+    #134.0 DynRamp  -->  #133.3 Pack
+    #133.0 Pack  -->  #135.0 OUT '56-59'
+    #141.0 Pack  -->  #136.0 OUT '52-55'
+    #146.0 Pack  -->  #137.0 OUT '48-51'
+    #138.0 DynRamp  -->  #141.0 Pack
+    #139.0 DynRamp  -->  #141.1 Pack
+    #140.0 DynRamp  -->  #141.2 Pack
+    #142.0 DynRamp  -->  #141.3 Pack
+    #143.0 DynRamp  -->  #146.0 Pack
+    #144.0 DynRamp  -->  #146.1 Pack
+    #145.0 DynRamp  -->  #146.2 Pack
+    #148.0 Float = 48  -->  #147.0 FloatPitchToFreq
+    #150.0 Float = 49  -->  #149.0 FloatPitchToFreq
+    #152.0 Float = 50  -->  #151.0 FloatPitchToFreq
+    #154.0 Float = 51  -->  #153.0 FloatPitchToFreq
+    #156.0 Float = 52  -->  #155.0 FloatPitchToFreq
+    #158.0 Float = 53  -->  #157.0 FloatPitchToFreq
+    #160.0 Float = 54  -->  #159.0 FloatPitchToFreq
+    #162.0 Float = 55  -->  #161.0 FloatPitchToFreq
+    #164.0 Float = 56  -->  #163.0 FloatPitchToFreq
+    #166.0 Float = 57  -->  #165.0 FloatPitchToFreq
+    #168.0 Float = 58  -->  #167.0 FloatPitchToFreq
+    #170.0 Float = 59  -->  #169.0 FloatPitchToFreq
+    #172.0 WirelessIn 'C'  -->  #105.1 DynRamp
+    #173.0 WirelessIn 'C'  -->  #63.1 DynRamp
+    #174.0 WirelessIn 'C'  -->  #17.1 DynRamp
+    #175.0 WirelessIn 'C'  -->  #42.1 DynRamp
+    #176.0 WirelessIn 'C#'  -->  #145.1 DynRamp
+    #177.0 WirelessIn 'C#'  -->  #103.1 DynRamp
+    #178.0 WirelessIn 'C#'  -->  #59.1 DynRamp
+    #179.0 WirelessIn 'C#'  -->  #13.1 DynRamp
+    #180.0 WirelessIn 'D'  -->  #144.1 DynRamp
+    #181.0 WirelessIn 'D'  -->  #102.1 DynRamp
+    #182.0 WirelessIn 'D'  -->  #58.1 DynRamp
+    #183.0 WirelessIn 'D'  -->  #12.1 DynRamp
+    #184.0 WirelessIn 'D#'  -->  #143.1 DynRamp
+    #185.0 WirelessIn 'D#'  -->  #101.1 DynRamp
+    #186.0 WirelessIn 'D#'  -->  #57.1 DynRamp
+    #187.0 WirelessIn 'D#'  -->  #11.1 DynRamp
+    #188.0 WirelessIn 'E'  -->  #142.1 DynRamp
+    #189.0 WirelessIn 'E'  -->  #100.1 DynRamp
+    #190.0 WirelessIn 'E'  -->  #56.1 DynRamp
+    #191.0 WirelessIn 'E'  -->  #10.1 DynRamp
+    #192.0 WirelessIn 'F'  -->  #140.1 DynRamp
+    #193.0 WirelessIn 'F'  -->  #98.1 DynRamp
+    #195.0 WirelessIn 'F'  -->  #9.1 DynRamp
+    #196.0 WirelessIn 'F#'  -->  #139.1 DynRamp
+    #197.0 WirelessIn 'F#'  -->  #97.1 DynRamp
+    #198.0 WirelessIn 'F#'  -->  #54.1 DynRamp
+    #194.0 WirelessIn 'F'  -->  #55.1 DynRamp
+    #199.0 WirelessIn 'F#'  -->  #8.1 DynRamp
+    #200.0 WirelessIn 'G'  -->  #138.1 DynRamp
+    #201.0 WirelessIn 'G'  -->  #96.1 DynRamp
+    #202.0 WirelessIn 'G'  -->  #49.1 DynRamp
+    #203.0 WirelessIn 'G'  -->  #3.1 DynRamp
+    #204.0 WirelessIn 'G#'  -->  #134.1 DynRamp
+    #205.0 WirelessIn 'G#'  -->  #92.1 DynRamp
+    #206.0 WirelessIn 'G#'  -->  #53.1 DynRamp
+    #207.0 WirelessIn 'G#'  -->  #7.1 DynRamp
+    #208.0 WirelessIn 'A'  -->  #132.1 DynRamp
+    #209.0 WirelessIn 'A'  -->  #90.1 DynRamp
+    #210.0 WirelessIn 'A'  -->  #52.1 DynRamp
+    #211.0 WirelessIn 'A'  -->  #6.1 DynRamp
+    #212.0 WirelessIn 'A#'  -->  #131.1 DynRamp
+    #213.0 WirelessIn 'A#'  -->  #89.1 DynRamp
+    #214.0 WirelessIn 'A#'  -->  #51.1 DynRamp
+    #215.0 WirelessIn 'A#'  -->  #5.1 DynRamp
+    #216.0 WirelessIn 'B'  -->  #130.1 DynRamp
+    #217.0 WirelessIn 'B'  -->  #88.1 DynRamp
+    #218.0 WirelessIn 'B'  -->  #50.1 DynRamp
+    #219.0 WirelessIn 'B'  -->  #4.1 DynRamp
+    #220.0 DynRamp  -->  #146.3 Pack
+    #171.0 WirelessIn 'C'  -->  #220.1 DynRamp
+    #43.0 FloatPitchToFreq  -->  #42.0 DynRamp
+    #40.0 FloatPitchToFreq  -->  #4.0 DynRamp
+    #38.0 FloatPitchToFreq  -->  #5.0 DynRamp
+    #36.0 FloatPitchToFreq  -->  #6.0 DynRamp
+    #34.0 FloatPitchToFreq  -->  #7.0 DynRamp
+    #32.0 FloatPitchToFreq  -->  #3.0 DynRamp
+    #30.0 FloatPitchToFreq  -->  #8.0 DynRamp
+    #28.0 FloatPitchToFreq  -->  #9.0 DynRamp
+    #26.0 FloatPitchToFreq  -->  #10.0 DynRamp
+    #24.0 FloatPitchToFreq  -->  #11.0 DynRamp
+    #20.0 FloatPitchToFreq  -->  #13.0 DynRamp
+    #22.0 FloatPitchToFreq  -->  #12.0 DynRamp
+    #128.0 FloatPitchToFreq  -->  #88.0 DynRamp
+    #126.0 FloatPitchToFreq  -->  #89.0 DynRamp
+    #124.0 FloatPitchToFreq  -->  #90.0 DynRamp
+    #122.0 FloatPitchToFreq  -->  #92.0 DynRamp
+    #120.0 FloatPitchToFreq  -->  #96.0 DynRamp
+    #118.0 FloatPitchToFreq  -->  #97.0 DynRamp
+    #116.0 FloatPitchToFreq  -->  #98.0 DynRamp
+    #114.0 FloatPitchToFreq  -->  #100.0 DynRamp
+    #112.0 FloatPitchToFreq  -->  #101.0 DynRamp
+    #110.0 FloatPitchToFreq  -->  #102.0 DynRamp
+    #108.0 FloatPitchToFreq  -->  #103.0 DynRamp
+    #106.0 FloatPitchToFreq  -->  #105.0 DynRamp
+    #18.0 FloatPitchToFreq  -->  #17.0 DynRamp
+    #86.0 FloatPitchToFreq  -->  #50.0 DynRamp
+    #84.0 FloatPitchToFreq  -->  #51.0 DynRamp
+    #82.0 FloatPitchToFreq  -->  #52.0 DynRamp
+    #80.0 FloatPitchToFreq  -->  #53.0 DynRamp
+    #78.0 FloatPitchToFreq  -->  #49.0 DynRamp
+    #76.0 FloatPitchToFreq  -->  #54.0 DynRamp
+    #74.0 FloatPitchToFreq  -->  #55.0 DynRamp
+    #72.0 FloatPitchToFreq  -->  #56.0 DynRamp
+    #70.0 FloatPitchToFreq  -->  #57.0 DynRamp
+    #68.0 FloatPitchToFreq  -->  #58.0 DynRamp
+    #66.0 FloatPitchToFreq  -->  #59.0 DynRamp
+    #64.0 FloatPitchToFreq  -->  #63.0 DynRamp
+    #169.0 FloatPitchToFreq  -->  #130.0 DynRamp
+    #167.0 FloatPitchToFreq  -->  #131.0 DynRamp
+    #165.0 FloatPitchToFreq  -->  #132.0 DynRamp
+    #163.0 FloatPitchToFreq  -->  #134.0 DynRamp
+    #161.0 FloatPitchToFreq  -->  #138.0 DynRamp
+    #159.0 FloatPitchToFreq  -->  #139.0 DynRamp
+    #157.0 FloatPitchToFreq  -->  #140.0 DynRamp
+    #155.0 FloatPitchToFreq  -->  #142.0 DynRamp
+    #153.0 FloatPitchToFreq  -->  #143.0 DynRamp
+    #151.0 FloatPitchToFreq  -->  #144.0 DynRamp
+    #149.0 FloatPitchToFreq  -->  #145.0 DynRamp
+    #147.0 FloatPitchToFreq  -->  #220.0 DynRamp
+    #257.0 FloatPitchToFreq  -->  #221.0 DynRamp
+    #270.0 WirelessIn 'B'  -->  #221.1 DynRamp
+    #255.0 FloatPitchToFreq  -->  #222.0 DynRamp
+    #269.0 WirelessIn 'A#'  -->  #222.1 DynRamp
+    #253.0 FloatPitchToFreq  -->  #223.0 DynRamp
+    #268.0 WirelessIn 'A'  -->  #223.1 DynRamp
+    #221.0 DynRamp  -->  #224.0 Pack
+    #222.0 DynRamp  -->  #224.1 Pack
+    #223.0 DynRamp  -->  #224.2 Pack
+    #225.0 DynRamp  -->  #224.3 Pack
+    #251.0 FloatPitchToFreq  -->  #225.0 DynRamp
+    #267.0 WirelessIn 'G#'  -->  #225.1 DynRamp
+    #249.0 FloatPitchToFreq  -->  #226.0 DynRamp
+    #266.0 WirelessIn 'G'  -->  #226.1 DynRamp
+    #247.0 FloatPitchToFreq  -->  #227.0 DynRamp
+    #265.0 WirelessIn 'F#'  -->  #227.1 DynRamp
+    #245.0 FloatPitchToFreq  -->  #228.0 DynRamp
+    #264.0 WirelessIn 'F'  -->  #228.1 DynRamp
+    #226.0 DynRamp  -->  #229.0 Pack
+    #227.0 DynRamp  -->  #229.1 Pack
+    #228.0 DynRamp  -->  #229.2 Pack
+    #230.0 DynRamp  -->  #229.3 Pack
+    #243.0 FloatPitchToFreq  -->  #230.0 DynRamp
+    #263.0 WirelessIn 'E'  -->  #230.1 DynRamp
+    #241.0 FloatPitchToFreq  -->  #231.0 DynRamp
+    #262.0 WirelessIn 'D#'  -->  #231.1 DynRamp
+    #239.0 FloatPitchToFreq  -->  #232.0 DynRamp
+    #261.0 WirelessIn 'D'  -->  #232.1 DynRamp
+    #237.0 FloatPitchToFreq  -->  #233.0 DynRamp
+    #260.0 WirelessIn 'C#'  -->  #233.1 DynRamp
+    #231.0 DynRamp  -->  #234.0 Pack
+    #232.0 DynRamp  -->  #234.1 Pack
+    #233.0 DynRamp  -->  #234.2 Pack
+    #271.0 DynRamp  -->  #234.3 Pack
+    #236.0 Float = 36  -->  #235.0 FloatPitchToFreq
+    #238.0 Float = 37  -->  #237.0 FloatPitchToFreq
+    #240.0 Float = 38  -->  #239.0 FloatPitchToFreq
+    #242.0 Float = 39  -->  #241.0 FloatPitchToFreq
+    #244.0 Float = 40  -->  #243.0 FloatPitchToFreq
+    #246.0 Float = 41  -->  #245.0 FloatPitchToFreq
+    #248.0 Float = 42  -->  #247.0 FloatPitchToFreq
+    #250.0 Float = 43  -->  #249.0 FloatPitchToFreq
+    #252.0 Float = 44  -->  #251.0 FloatPitchToFreq
+    #254.0 Float = 45  -->  #253.0 FloatPitchToFreq
+    #256.0 Float = 46  -->  #255.0 FloatPitchToFreq
+    #258.0 Float = 47  -->  #257.0 FloatPitchToFreq
+    #235.0 FloatPitchToFreq  -->  #271.0 DynRamp
+    #259.0 WirelessIn 'C'  -->  #271.1 DynRamp
+    #224.0 Pack  -->  #272.0 OUT '44-47'
+    #229.0 Pack  -->  #273.0 OUT '40-43'
+    #234.0 Pack  -->  #274.0 OUT '36-39'
+    #17.0 DynRamp  -->  #275.0 OUT '84'
+    #306.0 FloatPitchToFreq  -->  #280.0 DynRamp
+    #326.0 WirelessIn 'G'  -->  #280.1 DynRamp
+    #314.0 FloatPitchToFreq  -->  #281.0 DynRamp
+    #330.0 WirelessIn 'B'  -->  #281.1 DynRamp
+    #312.0 FloatPitchToFreq  -->  #282.0 DynRamp
+    #329.0 WirelessIn 'A#'  -->  #282.1 DynRamp
+    #310.0 FloatPitchToFreq  -->  #283.0 DynRamp
+    #328.0 WirelessIn 'A'  -->  #283.1 DynRamp
+    #308.0 FloatPitchToFreq  -->  #284.0 DynRamp
+    #327.0 WirelessIn 'G#'  -->  #284.1 DynRamp
+    #304.0 FloatPitchToFreq  -->  #285.0 DynRamp
+    #325.0 WirelessIn 'F#'  -->  #285.1 DynRamp
+    #302.0 FloatPitchToFreq  -->  #286.0 DynRamp
+    #324.0 WirelessIn 'F'  -->  #286.1 DynRamp
+    #300.0 FloatPitchToFreq  -->  #287.0 DynRamp
+    #323.0 WirelessIn 'E'  -->  #287.1 DynRamp
+    #298.0 FloatPitchToFreq  -->  #288.0 DynRamp
+    #322.0 WirelessIn 'D#'  -->  #288.1 DynRamp
+    #296.0 FloatPitchToFreq  -->  #289.0 DynRamp
+    #321.0 WirelessIn 'D'  -->  #289.1 DynRamp
+    #294.0 FloatPitchToFreq  -->  #290.0 DynRamp
+    #320.0 WirelessIn 'C#'  -->  #290.1 DynRamp
+    #281.0 DynRamp  -->  #291.0 Pack
+    #282.0 DynRamp  -->  #291.1 Pack
+    #283.0 DynRamp  -->  #291.2 Pack
+    #284.0 DynRamp  -->  #291.3 Pack
+    #280.0 DynRamp  -->  #292.0 Pack
+    #285.0 DynRamp  -->  #292.1 Pack
+    #286.0 DynRamp  -->  #292.2 Pack
+    #287.0 DynRamp  -->  #292.3 Pack
+    #288.0 DynRamp  -->  #293.0 Pack
+    #289.0 DynRamp  -->  #293.1 Pack
+    #290.0 DynRamp  -->  #293.2 Pack
+    #295.0 Float = 97  -->  #294.0 FloatPitchToFreq
+    #297.0 Float = 98  -->  #296.0 FloatPitchToFreq
+    #299.0 Float = 99  -->  #298.0 FloatPitchToFreq
+    #301.0 Float = 100  -->  #300.0 FloatPitchToFreq
+    #303.0 Float = 101  -->  #302.0 FloatPitchToFreq
+    #305.0 Float = 102  -->  #304.0 FloatPitchToFreq
+    #307.0 Float = 103  -->  #306.0 FloatPitchToFreq
+    #309.0 Float = 104  -->  #308.0 FloatPitchToFreq
+    #311.0 Float = 105  -->  #310.0 FloatPitchToFreq
+    #313.0 Float = 106  -->  #312.0 FloatPitchToFreq
+    #315.0 Float = 107  -->  #314.0 FloatPitchToFreq
+    #317.0 FloatPitchToFreq  -->  #316.0 DynRamp
+    #319.0 WirelessIn 'C'  -->  #316.1 DynRamp
+    #318.0 Float = 108  -->  #317.0 FloatPitchToFreq
+    #316.0 DynRamp  -->  #279.0 OUT '108'
+    #291.0 Pack  -->  #276.0 OUT '104-107'
+    #292.0 Pack  -->  #277.0 OUT '100-103'
+    #42.0 DynRamp  -->  #293.3 Pack
+    #293.0 Pack  -->  #278.0 OUT '96-99'
+

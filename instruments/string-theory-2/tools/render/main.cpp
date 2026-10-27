@@ -1,0 +1,130 @@
+// Offline renderer: plays a simple note list through the DSP core and writes a 32-bit float WAV.
+// Used for A/B comparison against the reference recordings (analysis/).
+//
+// Score format (one event per line, '#' starts a comment):
+//     <start_s> <midi_note> <duration_s>
+//
+// Usage: logan_render <score.txt> <out.wav> [--sr 48000] [--tail 3.0] [--block 256]
+
+#include <dsp/LoganEngine.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace
+{
+struct Event
+{
+    int64_t sample;
+    int note;
+    bool on;
+};
+
+bool writeWavFloat (const std::string& path, const std::vector<float>& interleaved, int channels, int sampleRate)
+{
+    std::FILE* f = std::fopen (path.c_str(), "wb");
+    if (f == nullptr)
+        return false;
+    const uint32_t dataBytes = (uint32_t) (interleaved.size() * sizeof (float));
+    auto u32 = [f] (uint32_t v) { std::fwrite (&v, 4, 1, f); };
+    auto u16 = [f] (uint16_t v) { std::fwrite (&v, 2, 1, f); };
+    std::fwrite ("RIFF", 1, 4, f);
+    u32 (36 + dataBytes);
+    std::fwrite ("WAVEfmt ", 1, 8, f);
+    u32 (16);
+    u16 (3); // IEEE float
+    u16 ((uint16_t) channels);
+    u32 ((uint32_t) sampleRate);
+    u32 ((uint32_t) (sampleRate * channels * 4));
+    u16 ((uint16_t) (channels * 4));
+    u16 (32);
+    std::fwrite ("data", 1, 4, f);
+    u32 (dataBytes);
+    std::fwrite (interleaved.data(), sizeof (float), interleaved.size(), f);
+    return std::fclose (f) == 0;
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    if (argc < 3)
+    {
+        std::cerr << "usage: logan_render <score.txt> <out.wav> [--sr 48000] [--tail 3.0] [--block 256]\n";
+        return 2;
+    }
+    int sampleRate = 48000;
+    double tail = 3.0;
+    int block = 256;
+    for (int i = 3; i + 1 < argc; i += 2)
+    {
+        if (std::strcmp (argv[i], "--sr") == 0) sampleRate = std::atoi (argv[i + 1]);
+        else if (std::strcmp (argv[i], "--tail") == 0) tail = std::atof (argv[i + 1]);
+        else if (std::strcmp (argv[i], "--block") == 0) block = std::atoi (argv[i + 1]);
+    }
+
+    std::ifstream in (argv[1]);
+    if (! in)
+    {
+        std::cerr << "cannot open " << argv[1] << "\n";
+        return 1;
+    }
+    std::vector<Event> events;
+    std::string line;
+    while (std::getline (in, line))
+    {
+        line = line.substr (0, line.find ('#'));
+        std::istringstream ss (line);
+        double start, dur;
+        int note;
+        if (ss >> start >> note >> dur)
+        {
+            events.push_back ({ (int64_t) (start * sampleRate), note, true });
+            events.push_back ({ (int64_t) ((start + dur) * sampleRate), note, false });
+        }
+    }
+    std::stable_sort (events.begin(), events.end(), [] (const Event& a, const Event& b) { return a.sample < b.sample; });
+    const int64_t total = (events.empty() ? 0 : events.back().sample) + (int64_t) (tail * sampleRate);
+
+    logan::LoganEngine engine;
+    engine.prepare (sampleRate, block);
+
+    std::vector<float> left ((size_t) block), right ((size_t) block), out;
+    out.reserve ((size_t) total * 2);
+    size_t next = 0;
+    for (int64_t pos = 0; pos < total;)
+    {
+        while (next < events.size() && events[next].sample <= pos)
+        {
+            events[next].on ? engine.noteOn (events[next].note) : engine.noteOff (events[next].note);
+            ++next;
+        }
+        int64_t end = std::min<int64_t> (pos + block, total);
+        if (next < events.size())
+            end = std::min<int64_t> (end, events[next].sample);
+        const int n = (int) (end - pos);
+        engine.process (left.data(), right.data(), n);
+        for (int i = 0; i < n; ++i)
+        {
+            out.push_back (left[(size_t) i]);
+            out.push_back (right[(size_t) i]);
+        }
+        pos = end;
+    }
+
+    if (! writeWavFloat (argv[2], out, 2, sampleRate))
+    {
+        std::cerr << "cannot write " << argv[2] << "\n";
+        return 1;
+    }
+    std::cout << "wrote " << argv[2] << ": " << (double) total / sampleRate << " s @ " << sampleRate << " Hz, "
+              << events.size() / 2 << " notes\n";
+    return 0;
+}

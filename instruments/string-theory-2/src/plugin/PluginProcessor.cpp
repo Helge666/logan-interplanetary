@@ -1,0 +1,108 @@
+#include "PluginProcessor.h"
+
+#include "Parameters.h"
+#include "PluginEditor.h"
+
+LoganRunsProcessor::LoganRunsProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      state (*this, nullptr, "LoganRuns", logan::param::createLayout())
+{
+}
+
+void LoganRunsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    engine.prepare (sampleRate, samplesPerBlock);
+    monoScratch.assign ((size_t) std::max (samplesPerBlock, 1), 0.0f);
+    outputGain.reset (sampleRate, 0.02);
+    updateEngineParams();
+    outputGain.setCurrentAndTargetValue (outputGain.getTargetValue());
+}
+
+bool LoganRunsProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+}
+
+void LoganRunsProcessor::updateEngineParams()
+{
+    auto p = engine.getParams();
+    p.lowestNote = 12 * (static_cast<int> (*state.getRawParameterValue (logan::param::octave)) + 2);
+    p.splitKey = static_cast<int> (*state.getRawParameterValue (logan::param::splitKey));
+    engine.setParams (p);
+    outputGain.setTargetValue (juce::Decibels::decibelsToGain (
+        state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));
+}
+
+void LoganRunsProcessor::handleMidi (const juce::MidiMessage& m)
+{
+    if (m.isNoteOn())
+        engine.noteOn (m.getNoteNumber());
+    else if (m.isNoteOff())
+        engine.noteOff (m.getNoteNumber());
+    else if (m.isAllNotesOff() || m.isAllSoundOff())
+        engine.allNotesOff();
+}
+
+void LoganRunsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    updateEngineParams();
+
+    const int numSamples = buffer.getNumSamples();
+    keyboardState.processNextMidiBuffer (midi, 0, numSamples, true);
+    float* left = buffer.getWritePointer (0);
+    float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
+
+    // Renders [start, start + len); on a mono bus the stereo result is folded down.
+    auto render = [&] (int start, int len)
+    {
+        while (len > 0)
+        {
+            const int n = right != nullptr ? len : std::min (len, (int) monoScratch.size());
+            engine.process (left + start, right != nullptr ? right + start : monoScratch.data(), n);
+            if (right == nullptr)
+                for (int i = 0; i < n; ++i)
+                    left[start + i] = 0.5f * (left[start + i] + monoScratch[(size_t) i]);
+            start += n;
+            len -= n;
+        }
+    };
+
+    // Sample-accurate MIDI: render up to each event, then apply it.
+    int pos = 0;
+    for (const auto meta : midi)
+    {
+        const int eventPos = juce::jlimit (0, numSamples, meta.samplePosition);
+        if (eventPos > pos)
+            render (pos, eventPos - pos);
+        handleMidi (meta.getMessage());
+        pos = std::max (pos, eventPos);
+    }
+    if (pos < numSamples)
+        render (pos, numSamples - pos);
+
+    outputGain.applyGain (buffer, numSamples);
+}
+
+juce::AudioProcessorEditor* LoganRunsProcessor::createEditor()
+{
+    return new LoganRunsEditor (*this);
+}
+
+void LoganRunsProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    if (auto xml = state.copyState().createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void LoganRunsProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes); xml != nullptr && xml->hasTagName (state.state.getType()))
+        state.replaceState (juce::ValueTree::fromXml (*xml));
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new LoganRunsProcessor();
+}

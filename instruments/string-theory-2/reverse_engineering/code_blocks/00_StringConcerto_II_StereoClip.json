@@ -1,0 +1,36 @@
+{
+ "path": "StringConcerto_II/StereoClip",
+ "offset": 1068619,
+ "ins": [
+  "in"
+ ],
+ "outs": [
+  "out"
+ ],
+ "vars": [
+  {
+   "kind": "float",
+   "name": "F0P99",
+   "init": 0.9900000095367432,
+   "data_off": 45808
+  },
+  {
+   "kind": "float",
+   "name": "FM0P99",
+   "init": -0.9900000095367432,
+   "data_off": 45824
+  },
+  {
+   "kind": "float",
+   "name": "in",
+   "init": 0.0,
+   "data_off": 4320
+  },
+  {
+   "kind": "float",
+   "name": "out",
+   "init": 0.0,
+   "data_off": 4304
+  }
+ ]
+}

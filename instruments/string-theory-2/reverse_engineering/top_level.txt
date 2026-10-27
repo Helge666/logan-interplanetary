@@ -1,0 +1,137 @@
+  #0   IN 'MIDI'
+  #1   Module 'Adornments'
+  #2   OUT 'Left'
+  #3   OUT 'Right'
+  #4   Module 'StereoClip'
+  #5   Module 'LoganBBD Ens'
+  #6   Module 'Filter'
+  #7   Module 'POWER'
+  #8   Module 'Preset Manager'
+  #9   Module
+  #10  Module 'OSC'
+  #11  WirelessOut 'Midi'
+  #12  WirelessOut 'BassATT'
+  #13  WirelessOut 'BassREL'
+  #14  Module 'EnvScaling'
+  #15  Multiplexer (2, 6)
+  #16  Int = 1
+  #17  Module 'Null'
+  #18  Multiplexer (2, 6)
+  #19  WirelessOut 'Hold1'
+  #20  ClearAudio
+  #21  Module
+  #22  WirelessOut 'Hold2'
+  #23  WirelessOut 'Hold3'
+  #24  WirelessOut 'Hold4'
+  #25  Module 'multiplexer'
+  #26  Module 'HV Trig/ENV'
+  #27  WirelessOut 'TrebATT'
+  #28  WirelessOut 'TrebREL'
+  #29  Module 'EnvScaling'
+  #30  WirelessOut 'ViolinTreb'
+  #31  WirelessOut 'ViolaTreb'
+  #32  WirelessOut 'CelloTreb'
+  #33  WirelessOut 'ViolinBass'
+  #34  WirelessOut 'ViolaBass'
+  #35  WirelessOut 'CelloBass'
+  #36  Module 'CelloBass'
+  #37  Module 'Bass Module'
+  #38  DynMult
+  #39  Module 'ViolaBass'
+  #40  Module 'ViolinBass'
+  #41  Module 'BassBass'
+  #42  Module 'CelloTreb'
+  #43  Module 'ViolaTreb'
+  #44  Module 'ViolinTreb'
+  #45  Module 'Bass Attack'
+  #46  Module 'Bass Sustain'
+  #47  Module 'Treble Attack'
+  #48  Module 'Treble Sustain'
+  #49  Module 'Stereo'
+  #50  Module 'ThreeWay'
+  #51  Module 'Phase'
+  #52  WirelessOut 'C'
+  #53  WirelessOut 'C#'
+  #54  WirelessOut 'D'
+  #55  WirelessOut 'D#'
+  #56  WirelessOut 'E'
+  #57  WirelessOut 'F'
+  #58  WirelessOut 'F#'
+  #59  WirelessOut 'G'
+  #60  WirelessOut 'G#'
+  #61  WirelessOut 'A'
+  #62  WirelessOut 'A#'
+  #63  WirelessOut 'B'
+  #64  CompInt
+  #65  CompInt
+  #66  CompInt
+  #67  Int = 1
+  #68  Int = 2
+  #69  Int = 3
+    #14.0 Module 'EnvScaling'  -->  #12.0 WirelessOut 'BassATT'
+    #14.1 Module 'EnvScaling'  -->  #13.0 WirelessOut 'BassREL'
+    #9.0 Module  -->  #11.0 WirelessOut 'Midi'
+    #7.0 Module 'POWER'  -->  #16.0 Int = 1
+    #16.0 Int = 1  -->  #15.0 Multiplexer (2, 6)
+    #4.0 Module 'StereoClip'  -->  #15.1 Multiplexer (2, 6)
+    #4.1 Module 'StereoClip'  -->  #18.1 Multiplexer (2, 6)
+    #16.0 Int = 1  -->  #18.0 Multiplexer (2, 6)
+    #18.0 Multiplexer (2, 6)  -->  #17.1 Module 'Null'
+    #15.0 Multiplexer (2, 6)  -->  #17.0 Module 'Null'
+    #15.1 Multiplexer (2, 6)  -->  #2.0 OUT 'Left'
+    #18.1 Multiplexer (2, 6)  -->  #3.0 OUT 'Right'
+    #0.0 IN 'MIDI'  -->  #11.0 WirelessOut 'Midi'
+    #0.0 IN 'MIDI'  -->  #21.0 Module
+    #21.0 Module  -->  #24.0 WirelessOut 'Hold4'
+    #21.1 Module  -->  #23.0 WirelessOut 'Hold3'
+    #21.2 Module  -->  #22.0 WirelessOut 'Hold2'
+    #21.3 Module  -->  #19.0 WirelessOut 'Hold1'
+    #10.3 Module 'OSC'  -->  #26.4 Module 'HV Trig/ENV'
+    #10.2 Module 'OSC'  -->  #26.1 Module 'HV Trig/ENV'
+    #29.0 Module 'EnvScaling'  -->  #27.0 WirelessOut 'TrebATT'
+    #29.1 Module 'EnvScaling'  -->  #28.0 WirelessOut 'TrebREL'
+    #10.4 Module 'OSC'  -->  #26.2 Module 'HV Trig/ENV'
+    #10.5 Module 'OSC'  -->  #26.5 Module 'HV Trig/ENV'
+    #10.1 Module 'OSC'  -->  #26.3 Module 'HV Trig/ENV'
+    #10.0 Module 'OSC'  -->  #26.0 Module 'HV Trig/ENV'
+    #36.0 Module 'CelloBass'  -->  #35.0 WirelessOut 'CelloBass'
+    #26.0 Module 'HV Trig/ENV'  -->  #6.0 Module 'Filter'
+    #37.0 Module 'Bass Module'  -->  #38.0 DynMult
+    #38.0 DynMult  -->  #6.0 Module 'Filter'
+    #5.0 Module 'LoganBBD Ens'  -->  #4.0 Module 'StereoClip'
+    #5.1 Module 'LoganBBD Ens'  -->  #4.1 Module 'StereoClip'
+    #6.0 Module 'Filter'  -->  #5.2 Module 'LoganBBD Ens'
+    #39.0 Module 'ViolaBass'  -->  #34.0 WirelessOut 'ViolaBass'
+    #40.0 Module 'ViolinBass'  -->  #33.0 WirelessOut 'ViolinBass'
+    #41.0 Module 'BassBass'  -->  #38.1 DynMult
+    #42.0 Module 'CelloTreb'  -->  #32.0 WirelessOut 'CelloTreb'
+    #43.0 Module 'ViolaTreb'  -->  #31.0 WirelessOut 'ViolaTreb'
+    #45.0 Module 'Bass Attack'  -->  #14.0 Module 'EnvScaling'
+    #46.0 Module 'Bass Sustain'  -->  #14.1 Module 'EnvScaling'
+    #47.0 Module 'Treble Attack'  -->  #29.0 Module 'EnvScaling'
+    #48.0 Module 'Treble Sustain'  -->  #29.1 Module 'EnvScaling'
+    #44.0 Module 'ViolinTreb'  -->  #30.0 WirelessOut 'ViolinTreb'
+    #49.0 Module 'Stereo'  -->  #5.0 Module 'LoganBBD Ens'
+    #50.0 Module 'ThreeWay'  -->  #5.1 Module 'LoganBBD Ens'
+    #51.11 Module 'Phase'  -->  #52.0 WirelessOut 'C'
+    #51.10 Module 'Phase'  -->  #53.0 WirelessOut 'C#'
+    #51.9 Module 'Phase'  -->  #54.0 WirelessOut 'D'
+    #51.8 Module 'Phase'  -->  #55.0 WirelessOut 'D#'
+    #51.7 Module 'Phase'  -->  #56.0 WirelessOut 'E'
+    #51.6 Module 'Phase'  -->  #57.0 WirelessOut 'F'
+    #51.5 Module 'Phase'  -->  #58.0 WirelessOut 'F#'
+    #51.4 Module 'Phase'  -->  #59.0 WirelessOut 'G'
+    #51.3 Module 'Phase'  -->  #60.0 WirelessOut 'G#'
+    #51.2 Module 'Phase'  -->  #61.0 WirelessOut 'A'
+    #51.1 Module 'Phase'  -->  #62.0 WirelessOut 'A#'
+    #51.0 Module 'Phase'  -->  #63.0 WirelessOut 'B'
+    #49.0 Module 'Stereo'  -->  #20.0 ClearAudio
+    #67.0 Int = 1  -->  #64.1 CompInt
+    #69.0 Int = 3  -->  #66.1 CompInt
+    #68.0 Int = 2  -->  #65.1 CompInt
+    #50.0 Module 'ThreeWay'  -->  #64.0 CompInt
+    #50.0 Module 'ThreeWay'  -->  #65.0 CompInt
+    #50.0 Module 'ThreeWay'  -->  #66.0 CompInt
+    #66.0 CompInt  -->  #20.0 ClearAudio
+    #64.0 CompInt  -->  #20.0 ClearAudio
+    #65.0 CompInt  -->  #20.0 ClearAudio

@@ -1,0 +1,329 @@
+StringConcerto_II  [20291 comps, 12 code]  @0x102e91
+  Adornments  [307 comps, 0 code]  @0x102ec0
+    Image  [90 comps, 0 code]  @0x102edc
+      (unnamed)  [6 comps, 0 code]  @0x102f0f
+      Loader  [12 comps, 0 code]  @0x102fbb
+      Preview  [64 comps, 0 code]  @0x103138
+    TEXT  [14 comps, 0 code]  @0x10391a
+    TEXT  [14 comps, 0 code]  @0x103a9f
+    TEXT  [14 comps, 0 code]  @0x103c25
+    TEXT  [14 comps, 0 code]  @0x103dac
+    TEXT  [14 comps, 0 code]  @0x103f32
+    TEXT  [14 comps, 0 code]  @0x1040b9
+    TEXT  [14 comps, 0 code]  @0x10423d
+    TEXT  [14 comps, 0 code]  @0x1043c2
+    TEXT  [14 comps, 0 code]  @0x104547
+    LINE  [8 comps, 0 code]  @0x1046cb
+    LINE  [8 comps, 0 code]  @0x10479a
+    LINE  [8 comps, 0 code]  @0x104867
+    LINE  [8 comps, 0 code]  @0x104934
+    LINE  [8 comps, 0 code]  @0x104a01
+    LINE  [8 comps, 0 code]  @0x104ace
+    LINE  [8 comps, 0 code]  @0x104b9b
+    LINE  [8 comps, 0 code]  @0x104c68
+    LINE  [8 comps, 0 code]  @0x104d35
+  StereoClip  [7 comps, 1 code]  @0x104e2f
+  LoganBBD Ens  [87 comps, 3 code]  @0x10502c
+    Interpolated Delay  [6 comps, 1 code]  @0x1050c9
+    Interpolated Delay  [6 comps, 1 code]  @0x1061a8
+    Hz To 0-1  [8 comps, 0 code]  @0x1072b9
+    Hz To 0-1  [8 comps, 0 code]  @0x1073e4
+    Interpolated Delay  [6 comps, 1 code]  @0x10751e
+    (unnamed)  [1 comps, 0 code]  @0x108692
+  Filter  [27 comps, 7 code]  @0x1089bb
+    SVF3  [7 comps, 3 code]  @0x108aca
+    SVF3  [8 comps, 4 code]  @0x10b4df
+  POWER  [99 comps, 0 code]  @0x10ed01
+    Toggle  [71 comps, 0 code]  @0x10ed47
+      Toggle  [67 comps, 0 code]  @0x10ed7e
+    Preset  [20 comps, 0 code]  @0x10f4aa
+      Preset Name  [8 comps, 0 code]  @0x10f58c
+  Preset Manager  [1128 comps, 0 code]  @0x10f95d
+    Manager  [813 comps, 0 code]  @0x10f97d
+      Selector  [61 comps, 0 code]  @0x10fae1
+      PropsLabel  [19 comps, 0 code]  @0x11012e
+      Counter  [407 comps, 0 code]  @0x110333
+      Total  [38 comps, 0 code]  @0x113712
+      Style  [10 comps, 0 code]  @0x113b3d
+      Label  [21 comps, 0 code]  @0x113d3f
+      LabelEdit  [233 comps, 0 code]  @0x11406c
+    Save/Load  [217 comps, 0 code]  @0x115e78
+      Menu  [188 comps, 0 code]  @0x115fdb
+    Background  [87 comps, 0 code]  @0x117ac7
+      Style  [20 comps, 0 code]  @0x117ae3
+      Outline  [33 comps, 0 code]  @0x117fe3
+      Fill  [30 comps, 0 code]  @0x11830a
+  (unnamed)  [10406 comps, 0 code]  @0x118865
+    MIDI  [10379 comps, 0 code]  @0x118886
+      Midi Keyboard  [10376 comps, 0 code]  @0x1188a4
+    Properties  [23 comps, 0 code]  @0x166fc4
+  OSC  [350 comps, 0 code]  @0x168ca1
+    36-108  [331 comps, 0 code]  @0x168cb6
+  EnvScaling  [65 comps, 0 code]  @0x16ac73
+    (unnamed)  [50 comps, 0 code]  @0x16ad43
+      Note  [32 comps, 0 code]  @0x16ad78
+      Preview  [12 comps, 0 code]  @0x16b1d2
+  Null  [2 comps, 0 code]  @0x16b4a9
+  (unnamed)  [28 comps, 0 code]  @0x16b504
+  multiplexer  [385 comps, 0 code]  @0x16b930
+    h01  [151 comps, 0 code]  @0x16b976
+      Push Button  [145 comps, 0 code]  @0x16b9d4
+    h02  [218 comps, 0 code]  @0x16ce2c
+      Label  [21 comps, 0 code]  @0x16ce96
+      Push Button  [186 comps, 0 code]  @0x16d17e
+    which window  [7 comps, 0 code]  @0x16eaa6
+  HV Trig/ENV  [2208 comps, 0 code]  @0x16ebaf
+    48-51  [176 comps, 0 code]  @0x16ecc1
+      Trig/Hold  [29 comps, 0 code]  @0x16edb3
+      AR ENV  [20 comps, 0 code]  @0x16f068
+      AR ENV  [20 comps, 0 code]  @0x16f288
+      AR ENV  [20 comps, 0 code]  @0x16f4a8
+      AR ENV  [20 comps, 0 code]  @0x16f6c8
+      De-zipper  [6 comps, 0 code]  @0x16f91a
+      De-zipper  [6 comps, 0 code]  @0x16fa56
+      De-zipper  [6 comps, 0 code]  @0x16fb92
+      De-zipper  [6 comps, 0 code]  @0x16fcce
+    96  [50 comps, 0 code]  @0x170056
+      Trig/Hold  [8 comps, 0 code]  @0x1700b8
+      AR ENV  [20 comps, 0 code]  @0x1701cf
+      De-zipper  [6 comps, 0 code]  @0x170402
+    52-55  [176 comps, 0 code]  @0x1705d9
+      Trig/Hold  [29 comps, 0 code]  @0x1706cb
+      AR ENV  [20 comps, 0 code]  @0x170980
+      AR ENV  [20 comps, 0 code]  @0x170ba0
+      AR ENV  [20 comps, 0 code]  @0x170dc0
+      AR ENV  [20 comps, 0 code]  @0x170fe0
+      De-zipper  [6 comps, 0 code]  @0x171232
+      De-zipper  [6 comps, 0 code]  @0x17136e
+      De-zipper  [6 comps, 0 code]  @0x1714aa
+      De-zipper  [6 comps, 0 code]  @0x1715e6
+    56-59  [176 comps, 0 code]  @0x17196e
+      Trig/Hold  [29 comps, 0 code]  @0x171a60
+      AR ENV  [20 comps, 0 code]  @0x171d15
+      AR ENV  [20 comps, 0 code]  @0x171f35
+      AR ENV  [20 comps, 0 code]  @0x172155
+      AR ENV  [20 comps, 0 code]  @0x172375
+      De-zipper  [6 comps, 0 code]  @0x1725c7
+      De-zipper  [6 comps, 0 code]  @0x172703
+      De-zipper  [6 comps, 0 code]  @0x17283f
+      De-zipper  [6 comps, 0 code]  @0x17297b
+    60-63  [176 comps, 0 code]  @0x172d03
+      Trig/Hold  [29 comps, 0 code]  @0x172df5
+      AR ENV  [20 comps, 0 code]  @0x1730aa
+      AR ENV  [20 comps, 0 code]  @0x1732ca
+      AR ENV  [20 comps, 0 code]  @0x1734ea
+      AR ENV  [20 comps, 0 code]  @0x17370a
+      De-zipper  [6 comps, 0 code]  @0x17395c
+      De-zipper  [6 comps, 0 code]  @0x173a98
+      De-zipper  [6 comps, 0 code]  @0x173bd4
+      De-zipper  [6 comps, 0 code]  @0x173d10
+    64-67  [176 comps, 0 code]  @0x174098
+      Trig/Hold  [29 comps, 0 code]  @0x17418a
+      AR ENV  [20 comps, 0 code]  @0x17443f
+      AR ENV  [20 comps, 0 code]  @0x17465f
+      AR ENV  [20 comps, 0 code]  @0x17487f
+      AR ENV  [20 comps, 0 code]  @0x174a9f
+      De-zipper  [6 comps, 0 code]  @0x174cf1
+      De-zipper  [6 comps, 0 code]  @0x174e2d
+      De-zipper  [6 comps, 0 code]  @0x174f69
+      De-zipper  [6 comps, 0 code]  @0x1750a5
+    68-71  [176 comps, 0 code]  @0x17542d
+      Trig/Hold  [29 comps, 0 code]  @0x17551f
+      AR ENV  [20 comps, 0 code]  @0x1757d4
+      AR ENV  [20 comps, 0 code]  @0x1759f4
+      AR ENV  [20 comps, 0 code]  @0x175c14
+      AR ENV  [20 comps, 0 code]  @0x175e34
+      De-zipper  [6 comps, 0 code]  @0x176086
+      De-zipper  [6 comps, 0 code]  @0x1761c2
+      De-zipper  [6 comps, 0 code]  @0x1762fe
+      De-zipper  [6 comps, 0 code]  @0x17643a
+    72-75  [176 comps, 0 code]  @0x1767c2
+      Trig/Hold  [29 comps, 0 code]  @0x1768b4
+      AR ENV  [20 comps, 0 code]  @0x176b69
+      AR ENV  [20 comps, 0 code]  @0x176d89
+      AR ENV  [20 comps, 0 code]  @0x176fa9
+      AR ENV  [20 comps, 0 code]  @0x1771c9
+      De-zipper  [6 comps, 0 code]  @0x17741b
+      De-zipper  [6 comps, 0 code]  @0x177557
+      De-zipper  [6 comps, 0 code]  @0x177693
+      De-zipper  [6 comps, 0 code]  @0x1777cf
+    76-79  [176 comps, 0 code]  @0x177b57
+      Trig/Hold  [29 comps, 0 code]  @0x177c49
+      AR ENV  [20 comps, 0 code]  @0x177efe
+      AR ENV  [20 comps, 0 code]  @0x17811e
+      AR ENV  [20 comps, 0 code]  @0x17833e
+      AR ENV  [20 comps, 0 code]  @0x17855e
+      De-zipper  [6 comps, 0 code]  @0x1787b0
+      De-zipper  [6 comps, 0 code]  @0x1788ec
+      De-zipper  [6 comps, 0 code]  @0x178a28
+      De-zipper  [6 comps, 0 code]  @0x178b64
+    80-83  [176 comps, 0 code]  @0x178eec
+      Trig/Hold  [29 comps, 0 code]  @0x178fde
+      AR ENV  [20 comps, 0 code]  @0x179293
+      AR ENV  [20 comps, 0 code]  @0x1794b3
+      AR ENV  [20 comps, 0 code]  @0x1796d3
+      AR ENV  [20 comps, 0 code]  @0x1798f3
+      De-zipper  [6 comps, 0 code]  @0x179b45
+      De-zipper  [6 comps, 0 code]  @0x179c81
+      De-zipper  [6 comps, 0 code]  @0x179dbd
+      De-zipper  [6 comps, 0 code]  @0x179ef9
+    84-87  [176 comps, 0 code]  @0x17a281
+      Trig/Hold  [29 comps, 0 code]  @0x17a373
+      AR ENV  [20 comps, 0 code]  @0x17a628
+      AR ENV  [20 comps, 0 code]  @0x17a848
+      AR ENV  [20 comps, 0 code]  @0x17aa68
+      AR ENV  [20 comps, 0 code]  @0x17ac88
+      De-zipper  [6 comps, 0 code]  @0x17aeda
+      De-zipper  [6 comps, 0 code]  @0x17b016
+      De-zipper  [6 comps, 0 code]  @0x17b152
+      De-zipper  [6 comps, 0 code]  @0x17b28e
+    88-91  [176 comps, 0 code]  @0x17b616
+      Trig/Hold  [29 comps, 0 code]  @0x17b708
+      AR ENV  [20 comps, 0 code]  @0x17b9bd
+      AR ENV  [20 comps, 0 code]  @0x17bbdd
+      AR ENV  [20 comps, 0 code]  @0x17bdfd
+      AR ENV  [20 comps, 0 code]  @0x17c01d
+      De-zipper  [6 comps, 0 code]  @0x17c26f
+      De-zipper  [6 comps, 0 code]  @0x17c3ab
+      De-zipper  [6 comps, 0 code]  @0x17c4e7
+      De-zipper  [6 comps, 0 code]  @0x17c623
+    92-95  [176 comps, 0 code]  @0x17c9ab
+      Trig/Hold  [29 comps, 0 code]  @0x17ca9d
+      AR ENV  [20 comps, 0 code]  @0x17cd52
+      AR ENV  [20 comps, 0 code]  @0x17cf72
+      AR ENV  [20 comps, 0 code]  @0x17d192
+      AR ENV  [20 comps, 0 code]  @0x17d3b2
+      De-zipper  [6 comps, 0 code]  @0x17d604
+      De-zipper  [6 comps, 0 code]  @0x17d740
+      De-zipper  [6 comps, 0 code]  @0x17d87c
+      De-zipper  [6 comps, 0 code]  @0x17d9b8
+  EnvScaling  [65 comps, 0 code]  @0x17e63c
+    (unnamed)  [50 comps, 0 code]  @0x17e70c
+      Note  [32 comps, 0 code]  @0x17e741
+      Preview  [12 comps, 0 code]  @0x17eb9b
+  CelloBass  [442 comps, 0 code]  @0x17ef2a
+    Slider  [387 comps, 0 code]  @0x17eff9
+      Interaction  [349 comps, 0 code]  @0x17f011
+      Properties  [25 comps, 0 code]  @0x18172d
+      MIDI CC  [6 comps, 0 code]  @0x181bb6
+    MinMax  [9 comps, 0 code]  @0x181c88
+    Preset  [35 comps, 0 code]  @0x181e33
+      Preset Name  [8 comps, 0 code]  @0x181f15
+      To 0-1  [7 comps, 0 code]  @0x182133
+      RedrawLimiter  [4 comps, 0 code]  @0x1821f6
+  Bass Module  [238 comps, 1 code]  @0x182441
+    SVF3  [5 comps, 1 code]  @0x18246d
+    (unnamed)  [1 comps, 0 code]  @0x1832f3
+    De-zipper  [6 comps, 0 code]  @0x183954
+    De-zipper  [6 comps, 0 code]  @0x183a90
+  ViolaBass  [442 comps, 0 code]  @0x18460a
+    Slider  [387 comps, 0 code]  @0x1846d9
+      Interaction  [349 comps, 0 code]  @0x1846f1
+      Properties  [25 comps, 0 code]  @0x186e0d
+      MIDI CC  [6 comps, 0 code]  @0x187296
+    MinMax  [9 comps, 0 code]  @0x187368
+    Preset  [35 comps, 0 code]  @0x187513
+      Preset Name  [8 comps, 0 code]  @0x1875f5
+      To 0-1  [7 comps, 0 code]  @0x187813
+      RedrawLimiter  [4 comps, 0 code]  @0x1878d6
+  ViolinBass  [442 comps, 0 code]  @0x187b21
+    Slider  [387 comps, 0 code]  @0x187bf1
+      Interaction  [349 comps, 0 code]  @0x187c09
+      Properties  [25 comps, 0 code]  @0x18a326
+      MIDI CC  [6 comps, 0 code]  @0x18a7b0
+    MinMax  [9 comps, 0 code]  @0x18a882
+    Preset  [35 comps, 0 code]  @0x18aa2d
+      Preset Name  [8 comps, 0 code]  @0x18ab0f
+      To 0-1  [7 comps, 0 code]  @0x18ad2d
+      RedrawLimiter  [4 comps, 0 code]  @0x18adf0
+  BassBass  [442 comps, 0 code]  @0x18b03b
+    Slider  [387 comps, 0 code]  @0x18b109
+      Interaction  [349 comps, 0 code]  @0x18b121
+      Properties  [25 comps, 0 code]  @0x18d83c
+      MIDI CC  [6 comps, 0 code]  @0x18dcc4
+    MinMax  [9 comps, 0 code]  @0x18dd96
+    Preset  [35 comps, 0 code]  @0x18df41
+      Preset Name  [8 comps, 0 code]  @0x18e023
+      To 0-1  [7 comps, 0 code]  @0x18e241
+      RedrawLimiter  [4 comps, 0 code]  @0x18e304
+  CelloTreb  [442 comps, 0 code]  @0x18e783
+    Slider  [387 comps, 0 code]  @0x18e852
+      Interaction  [349 comps, 0 code]  @0x18e86a
+      Properties  [25 comps, 0 code]  @0x190f86
+      MIDI CC  [6 comps, 0 code]  @0x19140f
+    MinMax  [9 comps, 0 code]  @0x1914e1
+    Preset  [35 comps, 0 code]  @0x19168c
+      Preset Name  [8 comps, 0 code]  @0x19176e
+      To 0-1  [7 comps, 0 code]  @0x19198c
+      RedrawLimiter  [4 comps, 0 code]  @0x191a4f
+  ViolaTreb  [442 comps, 0 code]  @0x191c9a
+    Slider  [387 comps, 0 code]  @0x191d69
+      Interaction  [349 comps, 0 code]  @0x191d81
+      Properties  [25 comps, 0 code]  @0x19449d
+      MIDI CC  [6 comps, 0 code]  @0x194926
+    MinMax  [9 comps, 0 code]  @0x1949f8
+    Preset  [35 comps, 0 code]  @0x194ba3
+      Preset Name  [8 comps, 0 code]  @0x194c85
+      To 0-1  [7 comps, 0 code]  @0x194ea3
+      RedrawLimiter  [4 comps, 0 code]  @0x194f66
+  ViolinTreb  [442 comps, 0 code]  @0x1951b1
+    Slider  [387 comps, 0 code]  @0x195281
+      Interaction  [349 comps, 0 code]  @0x195299
+      Properties  [25 comps, 0 code]  @0x1979b6
+      MIDI CC  [6 comps, 0 code]  @0x197e40
+    MinMax  [9 comps, 0 code]  @0x197f12
+    Preset  [35 comps, 0 code]  @0x1980bd
+      Preset Name  [8 comps, 0 code]  @0x19819f
+      To 0-1  [7 comps, 0 code]  @0x1983bd
+      RedrawLimiter  [4 comps, 0 code]  @0x198480
+  Bass Attack  [359 comps, 0 code]  @0x1986cb
+    MinMax  [9 comps, 0 code]  @0x1987a0
+    Preset  [35 comps, 0 code]  @0x19894b
+      Preset Name  [8 comps, 0 code]  @0x198a2d
+      To 0-1  [7 comps, 0 code]  @0x198c3f
+      RedrawLimiter  [4 comps, 0 code]  @0x198d02
+    Slider  [307 comps, 0 code]  @0x198e4d
+      Interaction  [268 comps, 0 code]  @0x198e65
+      Properties  [24 comps, 0 code]  @0x19aab9
+      MIDI CC  [8 comps, 0 code]  @0x19aede
+  Bass Sustain  [359 comps, 0 code]  @0x19b0b7
+    MinMax  [9 comps, 0 code]  @0x19b18d
+    Preset  [35 comps, 0 code]  @0x19b338
+      Preset Name  [8 comps, 0 code]  @0x19b41a
+      To 0-1  [7 comps, 0 code]  @0x19b62c
+      RedrawLimiter  [4 comps, 0 code]  @0x19b6ef
+    Slider  [307 comps, 0 code]  @0x19b83a
+      Interaction  [268 comps, 0 code]  @0x19b852
+      Properties  [24 comps, 0 code]  @0x19d4a6
+      MIDI CC  [8 comps, 0 code]  @0x19d8cb
+  Treble Attack  [359 comps, 0 code]  @0x19daa4
+    MinMax  [9 comps, 0 code]  @0x19db7b
+    Preset  [35 comps, 0 code]  @0x19dd26
+      Preset Name  [8 comps, 0 code]  @0x19de08
+      To 0-1  [7 comps, 0 code]  @0x19e01a
+      RedrawLimiter  [4 comps, 0 code]  @0x19e0dd
+    Slider  [307 comps, 0 code]  @0x19e228
+      Interaction  [268 comps, 0 code]  @0x19e240
+      Properties  [24 comps, 0 code]  @0x19fe94
+      MIDI CC  [8 comps, 0 code]  @0x1a02b9
+  Treble Sustain  [359 comps, 0 code]  @0x1a0492
+    MinMax  [9 comps, 0 code]  @0x1a056a
+    Preset  [35 comps, 0 code]  @0x1a0715
+      Preset Name  [8 comps, 0 code]  @0x1a07f7
+      To 0-1  [7 comps, 0 code]  @0x1a0a09
+      RedrawLimiter  [4 comps, 0 code]  @0x1a0acc
+    Slider  [307 comps, 0 code]  @0x1a0c17
+      Interaction  [268 comps, 0 code]  @0x1a0c2f
+      Properties  [24 comps, 0 code]  @0x1a2883
+      MIDI CC  [8 comps, 0 code]  @0x1a2ca8
+  Stereo  [99 comps, 0 code]  @0x1a2e81
+    Toggle  [71 comps, 0 code]  @0x1a2ec8
+      Toggle  [67 comps, 0 code]  @0x1a2eff
+    Preset  [20 comps, 0 code]  @0x1a362b
+      Preset Name  [8 comps, 0 code]  @0x1a370d
+  ThreeWay  [118 comps, 0 code]  @0x1a3a36
+    Toggle  [87 comps, 0 code]  @0x1a3a7f
+      Toggle  [83 comps, 0 code]  @0x1a3ab6
+    Preset  [21 comps, 0 code]  @0x1a4323
+      Preset Name  [8 comps, 0 code]  @0x1a440a
+  Phase  [72 comps, 0 code]  @0x1a47fd

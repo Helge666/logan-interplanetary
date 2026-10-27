@@ -1,0 +1,121 @@
+{
+ "path": "StringConcerto_II/LoganBBD Ens/Interpolated Delay",
+ "offset": 1069293,
+ "ins": [
+  "in",
+  "delay"
+ ],
+ "outs": [
+  "out"
+ ],
+ "vars": [
+  {
+   "kind": "float",
+   "name": "smIntVarTemp",
+   "init": 0.0,
+   "data_off": 36752
+  },
+  {
+   "kind": "int",
+   "name": "smIntVarArrayIndex",
+   "init": 0,
+   "data_off": 36768
+  },
+  {
+   "kind": "float",
+   "name": "smIntVarZero",
+   "init": 0.0,
+   "data_off": 36784
+  },
+  {
+   "kind": "float",
+   "name": "index",
+   "init": 0.0,
+   "data_off": 36800
+  },
+  {
+   "kind": "float",
+   "name": "intdelay",
+   "init": 0.0,
+   "data_off": 36816
+  },
+  {
+   "kind": "float",
+   "name": "frac",
+   "init": 0.0,
+   "data_off": 36832
+  },
+  {
+   "kind": "float",
+   "name": "temp1",
+   "init": 0.0,
+   "data_off": 36848
+  },
+  {
+   "kind": "float",
+   "name": "temp2",
+   "init": 0.0,
+   "data_off": 36864
+  },
+  {
+   "kind": "float",
+   "name": "out1",
+   "init": 0.0,
+   "data_off": 36880
+  },
+  {
+   "kind": "float",
+   "name": "memmax",
+   "init": 249.0,
+   "data_off": 36896
+  },
+  {
+   "kind": "float",
+   "name": "MAXDELAY",
+   "init": 250.0,
+   "data_off": 36912
+  },
+  {
+   "kind": "float",
+   "name": "F0P499999",
+   "init": 0.4999989867210388,
+   "data_off": 36928
+  },
+  {
+   "kind": "float",
+   "name": "F1",
+   "init": 1.0,
+   "data_off": 36944
+  },
+  {
+   "kind": "float",
+   "name": "F0",
+   "init": 0.0,
+   "data_off": 36960
+  },
+  {
+   "kind": "array",
+   "name": "mem",
+   "size": 250,
+   "data_off": 36976
+  },
+  {
+   "kind": "float",
+   "name": "in",
+   "init": 0.0,
+   "data_off": 4448
+  },
+  {
+   "kind": "float",
+   "name": "delay",
+   "init": 0.0,
+   "data_off": 36128
+  },
+  {
+   "kind": "float",
+   "name": "out",
+   "init": 0.0,
+   "data_off": 36112
+  }
+ ]
+}
