@@ -4,7 +4,11 @@
 // Score format (one event per line, '#' starts a comment):
 //     <start_s> <midi_note> <duration_s>
 //
-// Usage: logan_render <score.txt> <out.wav> [--sr 48000] [--tail 3.0] [--block 256]
+// Usage: logan_render <score.txt> <out.wav> [--sr 48000] [--tail 3.0] [--block 256] [--set name=value ...]
+//
+// --set names (values like the plugin: drawbars/envelopes 0..10):
+//   treble_violin treble_viola treble_cello bass_violin bass_viola bass_cello
+//   treble_attack treble_sustain bass_attack bass_sustain tuning(cents) split lowest(MIDI) direct volume(linear) pulse_scale tau_scale
 
 #include <dsp/LoganEngine.h>
 
@@ -51,6 +55,31 @@ bool writeWavFloat (const std::string& path, const std::vector<float>& interleav
     std::fwrite (interleaved.data(), sizeof (float), interleaved.size(), f);
     return std::fclose (f) == 0;
 }
+
+bool applySetting (logan::EngineParams& p, const std::string& name, double v)
+{
+    static const char* drawbars[2][3] { { "treble_violin", "treble_viola", "treble_cello" },
+                                        { "bass_violin", "bass_viola", "bass_cello" } };
+    for (int sec = 0; sec < 2; ++sec)
+    {
+        for (int f = 0; f < 3; ++f)
+            if (name == drawbars[sec][f])
+                return p.drawbar[(size_t) sec][(size_t) f] = v / 10.0, true;
+        const std::string prefix = sec == 0 ? "treble_" : "bass_";
+        if (name == prefix + "attack")
+            return p.attack[(size_t) sec] = v / 10.0, true;
+        if (name == prefix + "sustain")
+            return p.sustain[(size_t) sec] = v / 10.0, true;
+    }
+    if (name == "tuning") return p.tuningCents = v, true;
+    if (name == "split") return p.splitKey = (int) v, true;
+    if (name == "lowest") return p.lowestNote = (int) v, true;
+    if (name == "direct") return p.directMix = v, true;
+    if (name == "volume") return p.masterVolume = (float) v, true;
+    if (name == "pulse_scale") return p.pulseScale = v, true;
+    if (name == "tau_scale") return p.tauScale = v, true;
+    return false;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -63,11 +92,22 @@ int main (int argc, char** argv)
     int sampleRate = 48000;
     double tail = 3.0;
     int block = 256;
+    logan::EngineParams params;
     for (int i = 3; i + 1 < argc; i += 2)
     {
         if (std::strcmp (argv[i], "--sr") == 0) sampleRate = std::atoi (argv[i + 1]);
         else if (std::strcmp (argv[i], "--tail") == 0) tail = std::atof (argv[i + 1]);
         else if (std::strcmp (argv[i], "--block") == 0) block = std::atoi (argv[i + 1]);
+        else if (std::strcmp (argv[i], "--set") == 0)
+        {
+            const std::string kv = argv[i + 1];
+            const auto eq = kv.find ('=');
+            if (eq == std::string::npos || ! applySetting (params, kv.substr (0, eq), std::atof (kv.c_str() + eq + 1)))
+            {
+                std::cerr << "unknown setting: " << kv << "\n";
+                return 2;
+            }
+        }
     }
 
     std::ifstream in (argv[1]);
@@ -94,6 +134,7 @@ int main (int argc, char** argv)
     const int64_t total = (events.empty() ? 0 : events.back().sample) + (int64_t) (tail * sampleRate);
 
     logan::LoganEngine engine;
+    engine.setParams (params);
     engine.prepare (sampleRate, block);
 
     std::vector<float> left ((size_t) block), right ((size_t) block), out;

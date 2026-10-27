@@ -29,6 +29,14 @@ void LoganRunsProcessor::updateEngineParams()
     auto p = engine.getParams();
     p.lowestNote = 12 * (static_cast<int> (*state.getRawParameterValue (logan::param::octave)) + 2);
     p.splitKey = static_cast<int> (*state.getRawParameterValue (logan::param::splitKey));
+    p.tuningCents = *state.getRawParameterValue (logan::param::tuning);
+    for (size_t sec = 0; sec < 2; ++sec)
+    {
+        for (size_t f = 0; f < 3; ++f)
+            p.drawbar[sec][f] = *state.getRawParameterValue (logan::param::drawbar[sec][f]) / 10.0;
+        p.attack[sec] = *state.getRawParameterValue (logan::param::attack[sec]) / 10.0;
+        p.sustain[sec] = *state.getRawParameterValue (logan::param::sustain[sec]) / 10.0;
+    }
     engine.setParams (p);
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (
         state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));

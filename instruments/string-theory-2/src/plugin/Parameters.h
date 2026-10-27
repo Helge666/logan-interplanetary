@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <array>
+
 // Parameter IDs are the contract with the GUI (see ARCHITEKTUR.md, section 6). Never rename an ID
 // once released; add new ones instead.
 namespace logan::param
@@ -9,6 +11,14 @@ namespace logan::param
 inline constexpr const char* masterVolume = "master_volume";
 inline constexpr const char* octave = "octave";
 inline constexpr const char* splitKey = "split_key";
+inline constexpr const char* tuning = "tuning";
+
+// Drawbars 0..10, indexed [section][footage] like EngineParams::drawbar (section 0 = treble, 1 = bass;
+// footage 0 = violin, 1 = viola, 2 = cello).
+inline constexpr std::array<std::array<const char*, 3>, 2> drawbar { { { "treble_violin", "treble_viola", "treble_cello" },
+                                                                       { "bass_violin", "bass_viola", "bass_cello" } } };
+inline constexpr std::array<const char*, 2> attack { "treble_attack", "bass_attack" };
+inline constexpr std::array<const char*, 2> sustain { "treble_sustain", "bass_sustain" };
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace logan::param
