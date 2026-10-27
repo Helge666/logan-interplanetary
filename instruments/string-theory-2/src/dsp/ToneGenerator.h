@@ -37,6 +37,13 @@ public:
         }
     }
 
+    // Per pitch-class offsets in cents (unit tolerances), index 0 = C# .. 11 = C.
+    void setNoteOffsets (const std::array<double, kNumNotes>& cents)
+    {
+        noteCents = cents;
+        updateIncrements();
+    }
+
     void advance()
     {
         for (int i = 0; i < kNumNotes; ++i)
@@ -72,7 +79,7 @@ private:
         const double clock = hw::kA7 * hw::kDivisorA * std::pow (2.0, tuningCents / 1200.0);
         for (int i = 0; i < kNumNotes; ++i)
         {
-            topFreq[(size_t) i] = clock / hw::kTopOctaveDivisors[(size_t) i];
+            topFreq[(size_t) i] = clock / hw::kTopOctaveDivisors[(size_t) i] * std::pow (2.0, noteCents[(size_t) i] / 1200.0);
             inc[(size_t) i] = (uint64_t) std::llround (topFreq[(size_t) i] / sr * 4294967296.0);
         }
     }
@@ -80,6 +87,7 @@ private:
     static constexpr double kInv2Pow32 = 1.0 / 4294967296.0;
     double sr = 48000.0;
     double tuningCents = 0.0;
+    std::array<double, kNumNotes> noteCents {};
     std::array<uint64_t, kNumNotes> acc {};
     std::array<uint64_t, kNumNotes> inc {};
     std::array<double, kNumNotes> topFreq {};

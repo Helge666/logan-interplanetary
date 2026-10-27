@@ -41,6 +41,16 @@ void LoganRunsProcessor::updateEngineParams()
     p.percLevel = *state.getRawParameterValue (logan::param::bassPerc) / 10.0;
     p.mode = static_cast<logan::Mode> (static_cast<int> (*state.getRawParameterValue (logan::param::mode)));
     p.stereo = *state.getRawParameterValue (logan::param::stereo) > 0.5f;
+    p.noiseAmount = *state.getRawParameterValue (logan::param::noise) / 100.0;
+    p.humAmount = *state.getRawParameterValue (logan::param::hum) / 100.0;
+    p.mainsHz = *state.getRawParameterValue (logan::param::mains) > 0.5f ? 60.0 : 50.0;
+    p.driftAmount = *state.getRawParameterValue (logan::param::drift) / 100.0;
+    p.tolerance = *state.getRawParameterValue (logan::param::tolerance) / 100.0;
+    p.unitSeed = (uint32_t) static_cast<int> (*state.getRawParameterValue (logan::param::unitSeed));
+    p.gate = *state.getRawParameterValue (logan::param::gate) > 0.5f;
+    p.gateThresholdDb = *state.getRawParameterValue (logan::param::gateThreshold);
+    p.gateRangeDb = *state.getRawParameterValue (logan::param::gateRange);
+    p.gateRelease = *state.getRawParameterValue (logan::param::gateRelease);
     engine.setParams (p);
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (
         state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));

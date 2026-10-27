@@ -11,10 +11,13 @@
 //   -> mode routing: ACC = dry path through the 100K/1n network; O / ORCH / ORGAN = three BBD
 //      lines (Mod. 120/121); SOLO = one BBD line through the SOLO network
 //   -> coupling high-pass -> output (mono; optional stereo spread of the three lines)
-// Not yet: output stage saturation, noise, hum, drift (M4).
+//   -> character: output noise floor, mains hum, BBD noise, oscillator drift, unit tolerances
+//   -> output stage (soft saturation) -> optional noise gate
 
 #include "BassPerc.h"
+#include "Character.h"
 #include "Components.h"
+#include "OutputStage.h"
 #include "Ensemble.h"
 #include "KeyerWave.h"
 #include "Register.h"
@@ -103,6 +106,18 @@ struct EngineParams
     bool stereo = false;                     // spread the three BBD lines left / right / centre (not original)
     double lineSpread = 0.0;                 // centre-delay tolerance between the BBD lines (seconds)
 
+    // Character of the unit (1 = levels measured on Kebu's unit).
+    double noiseAmount = 1.0;  // output floor and BBD noise
+    double humAmount = 1.0;
+    double mainsHz = 50.0;     // 50 or 60
+    double driftAmount = 1.0;  // master oscillator wander
+    double tolerance = 0.0;    // 0 = nominal components, 1 = typical spread of a real unit
+    uint32_t unitSeed = 1;     // which "unit" (tolerance pattern)
+
+    // Optional noise gate (off like the hardware; many players used one).
+    bool gate = false;
+    double gateThresholdDb = -50.0, gateRangeDb = 20.0, gateRelease = 0.15;
+
     // Calibration scales for the keying cell waveform (1 = values from Components.h).
     double pulseScale = 1.0;
     double tauScale = 1.0;
@@ -136,6 +151,15 @@ public:
         rampCoeff = 1.0 - std::exp (-1.0 / (mode::kRampSeconds * sampleRate));
         ensemble.prepare (sampleRate);
         bassPerc.prepare (sampleRate);
+        outNoise.prepare (sampleRate, chr::kOutputNoisePsd, 0x5EED);
+        mixNoise.prepare (sampleRate, chr::kMixerNoisePsd, 0xC0FFEE);
+        hum.prepare (sampleRate, params.mainsHz);
+        drift.prepare (sampleRate / kControlInterval, 0xD71F7 + params.unitSeed);
+        levelWander.prepare (sampleRate / kControlInterval, 0x1E7E1 + params.unitSeed, chr::kLevelWanderDb, chr::kLevelWanderHz);
+        for (auto& o : outputStage)
+            o.prepare (sampleRate);
+        gate.prepare (sampleRate);
+        applyCharacter();
         updateEnvelopeCoefficients();
         reset();
     }
@@ -158,13 +182,20 @@ public:
     {
         const bool retune = std::fabs (p.tuningCents - params.tuningCents) > 1e-9;
         const bool remap = p.lowestNote != params.lowestNote;
-        const bool reshape = std::fabs (p.pulseScale - params.pulseScale) > 1e-12 || std::fabs (p.tauScale - params.tauScale) > 1e-12;
+        const bool reshape = std::fabs (p.pulseScale - params.pulseScale) > 1e-12 || std::fabs (p.tauScale - params.tauScale) > 1e-12
+                             || std::fabs (p.tolerance - params.tolerance) > 1e-12 || p.unitSeed != params.unitSeed;
+        const bool mainsChanged = std::fabs (p.mainsHz - params.mainsHz) > 1e-9;
         params = p;
+        if (reshape)
+            tolerances = Tolerances::make (params.unitSeed, params.tolerance);
         if (retune || reshape)
         {
+            tone.setNoteOffsets (tolerances.noteCents);
             tone.setTuning (params.tuningCents);
             configureWaves();
         }
+        if (mainsChanged)
+            hum.prepare (sampleRate, params.mainsHz);
         if (remap)
         {
             allNotesOff();
@@ -177,7 +208,7 @@ public:
                                                                    : params.drawbar[(size_t) sec][(size_t) f]);
         bassGain = mode::kBassGain * Register::taper (params.bassLevel);
         percGain = mode::kPercGain * Register::taper (params.percLevel);
-        ensemble.setSpread (params.lineSpread);
+        applyCharacter();
         updateEnvelopeCoefficients();
     }
     const EngineParams& getParams() const { return params; }
@@ -260,19 +291,33 @@ public:
                 for (int f = 0; f < kNumFootages; ++f)
                 {
                     auto& r = registers[(size_t) sec][(size_t) f];
-                    summerIn += r.process (bus[(size_t) sec][(size_t) f]);
-                    summerIn += params.directMix * r.aux();
+                    summerIn += tolerances.registerGain[(size_t) sec][(size_t) f]
+                                * (r.process (bus[(size_t) sec][(size_t) f]) + params.directMix * r.aux());
                 }
 
+            // Master oscillator drift (control rate).
+            if (++controlCounter >= kControlInterval)
+            {
+                controlCounter = 0;
+                if (params.driftAmount > 0.0)
+                {
+                    tone.setTuning (params.tuningCents + params.driftAmount * drift.next());
+                    supplyGain = std::pow (10.0, params.driftAmount * levelWander.next() / 20.0);
+                }
+                else
+                    supplyGain = 1.0;
+            }
+
             // LM3900 summer: v = I * 560K, first-order low-pass (TPT).
-            const double x = summerIn * hw::kSummerR;
+            const double x = summerIn * hw::kSummerR * supplyGain;
             const double vLp = (summerG * x + summerZ) / (1.0 + summerG);
             summerZ = 2.0 * vLp - summerZ;
             // Bass section (Mod. 118) enters the summers like the registers.
             double bassOut = 0.0, percOut = 0.0;
             bassPerc.process (bassKey, bassKey >= 0 ? tone.phase (bassNote, bassStage + 1) : 0.0,
                               bassKey >= 0 ? tone.increment (bassNote, bassStage + 1) : 0.0, bassOut, percOut);
-            const double vSum = vLp + bassGain * bassOut + percGain * percOut;
+            const double vSum = vLp + bassGain * bassOut + percGain * percOut
+                                + (params.noiseAmount > 0.0 ? params.noiseAmount * mixNoise.next() : 0.0);
 
             // Smoothed mode routing.
             routing.dry += (goal.dry - routing.dry) * rampCoeff;
@@ -313,8 +358,20 @@ public:
             dcZ = 2.0 * hl - dcZ;
             const double hr = (dcG * r + dcZR) / (1.0 + dcG);
             dcZR = 2.0 * hr - dcZR;
-            left[n] = (float) ((l - hl) * outScale);
-            right[n] = (float) ((r - hr) * outScale);
+
+            // Output amplifier: noise floor and mains hum enter here, then the saturating stage.
+            const double floorV = (params.noiseAmount > 0.0 ? params.noiseAmount * outNoise.next() : 0.0)
+                                 + (params.humAmount > 0.0 ? params.humAmount * hum.next() : 0.0);
+            double ol = outputStage[0].process (l - hl + floorV);
+            double orr = outputStage[1].process (r - hr + floorV);
+            if (params.gate)
+            {
+                const double gGate = gate.process (0.5 * (ol + orr) * outScale);
+                ol *= gGate;
+                orr *= gGate;
+            }
+            left[n] = (float) (ol * outScale);
+            right[n] = (float) (orr * outScale);
             tone.advance();
         }
     }
@@ -369,12 +426,23 @@ private:
         }
     }
 
+    void applyCharacter()
+    {
+        ensemble.setSpread (params.lineSpread + tolerances.lineSpread);
+        ensemble.setLfoRate (tolerances.lfoRate);
+        ensemble.setLfoDepth (tolerances.lfoDepth);
+        ensemble.setNoiseAmount (params.noiseAmount);
+        gate.setThresholdDb (params.gateThresholdDb);
+        gate.setRangeDb (params.gateRangeDb);
+        gate.setRelease (params.gateRelease);
+    }
+
     void configureWaves()
     {
         for (int i = 0; i < ToneGenerator::kNumNotes; ++i)
             for (int s = 0; s < hw::kMaxStage; ++s)
                 waves[(size_t) i][(size_t) s].configure (tone.frequency (i, s),
-                                                         params.tauScale * hw::kChargeR * hw::kTimingC[(size_t) s],
+                                                         params.tauScale * tolerances.stageTau[(size_t) s] * hw::kChargeR * hw::kTimingC[(size_t) s],
                                                          params.pulseScale * hw::kPulseWidthPerFarad * hw::kCouplingC[(size_t) s],
                                                          hw::kMaxPulseFraction);
     }
@@ -408,5 +476,15 @@ private:
     mode::Routing routing {};
     Ensemble ensemble;
     BassPerc bassPerc;
+
+    static constexpr int kControlInterval = 32;
+    int controlCounter = 0;
+    Tolerances tolerances = Tolerances::make (1, 0.0);
+    WhiteNoise outNoise, mixNoise;
+    Hum hum;
+    Drift drift, levelWander;
+    double supplyGain = 1.0;
+    std::array<OutputStage, 2> outputStage;
+    Gate gate;
 };
 } // namespace logan

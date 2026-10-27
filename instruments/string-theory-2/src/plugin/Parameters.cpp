@@ -55,6 +55,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         ParameterID { mode, 1 }, "Mode", StringArray { "O", "ACC.", "SOLO", "ORCH.", "ORGAN" }, 0));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { stereo, 1 }, "Stereo Ensemble", false));
 
+    const auto percent = AudioParameterFloatAttributes().withLabel ("%");
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { noise, 1 }, "Noise", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { hum, 1 }, "Hum", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { mains, 1 }, "Mains", StringArray { "50 Hz", "60 Hz" }, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { drift, 1 }, "Drift", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { tolerance, 1 }, "Tolerance", NormalisableRange<float> { 0.0f, 100.0f, 1.0f }, 0.0f, percent));
+    layout.add (std::make_unique<AudioParameterInt> (ParameterID { unitSeed, 1 }, "Unit", 1, 999, 1));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { gate, 1 }, "Gate", false));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { gateThreshold, 1 }, "Gate Threshold",
+        NormalisableRange<float> { -80.0f, -20.0f, 0.1f }, -50.0f, AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { gateRange, 1 }, "Gate Range",
+        NormalisableRange<float> { 0.0f, 60.0f, 0.1f }, 20.0f, AudioParameterFloatAttributes().withLabel ("dB")));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { gateRelease, 1 }, "Gate Release",
+        NormalisableRange<float> { 0.02f, 1.0f, 0.001f, 0.5f }, 0.15f, AudioParameterFloatAttributes().withLabel ("s")));
+
     return layout;
 }
 } // namespace logan::param

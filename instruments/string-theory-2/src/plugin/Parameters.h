@@ -24,5 +24,17 @@ inline constexpr const char* bassPerc = "bass_perc";
 inline constexpr const char* mode = "mode"; // choice: O, ACC, SOLO, ORCH, ORGAN
 inline constexpr const char* stereo = "stereo";
 
+// Character of the unit (100 % = levels measured on a real unit).
+inline constexpr const char* noise = "noise";
+inline constexpr const char* hum = "hum";
+inline constexpr const char* mains = "mains"; // choice: 50 Hz, 60 Hz
+inline constexpr const char* drift = "drift";
+inline constexpr const char* tolerance = "tolerance";
+inline constexpr const char* unitSeed = "unit";
+inline constexpr const char* gate = "gate";
+inline constexpr const char* gateThreshold = "gate_threshold";
+inline constexpr const char* gateRange = "gate_range";
+inline constexpr const char* gateRelease = "gate_release";
+
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace logan::param

@@ -9,6 +9,7 @@
 // Each line: anti-aliasing low-pass -> modulated fractional delay (4-point Hermite) ->
 // reconstruction low-pass.
 
+#include "Character.h"
 #include "Svf.h"
 
 #include <algorithm>
@@ -55,7 +56,7 @@ public:
         hpZ = 0.0;
     }
 
-    double process (double x, double delaySeconds)
+    double process (double x, double delaySeconds, double noise = 0.0)
     {
         const double in = aa2.process (aa1.process (x));
         buffer[write] = in;
@@ -71,7 +72,7 @@ public:
         const double c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
         const double out = ((c3 * f + c2) * f + c1) * f + y1;
         write = (write + 1) % n;
-        const double y = recon.process (out);
+        const double y = recon.process (out + noise);
         const double lp = (hpG * y + hpZ) / (1.0 + hpG); // first-order high-pass = y - lp (TPT)
         hpZ = 2.0 * lp - hpZ;
         return y - lp;
@@ -93,11 +94,27 @@ public:
     void prepare (double sampleRate)
     {
         sr = sampleRate;
-        for (auto& l : lines)
-            l.prepare (sr);
-        dSlow = 2.0 * kPi * ens::kSlowHz / sr;
-        dFast = 2.0 * kPi * ens::kFastHz / sr;
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            lines[i].prepare (sr);
+            noise[i].prepare (sr, chr::kBbdNoisePsd, 0xB0B0 + 7919 * i);
+        }
+        noiseG = std::tan (kPi * chr::kBbdNoiseCornerHz / sr);
+        noiseZ.fill (0.0);
+        setLfoRate (lfoRateFactor);
     }
+
+    // Unit tolerances: LFO rate and depth factors.
+    void setLfoRate (double factor)
+    {
+        lfoRateFactor = factor;
+        dSlow = 2.0 * kPi * ens::kSlowHz * factor / sr;
+        dFast = 2.0 * kPi * ens::kFastHz * factor / sr;
+    }
+    void setLfoDepth (double factor) { depthFactor = factor; }
+
+    // BBD noise level relative to the calibrated one (0 = silent).
+    void setNoiseAmount (double amount) { noiseAmount = amount; }
 
     void reset()
     {
@@ -117,9 +134,17 @@ public:
         for (int i = 0; i < kLines; ++i)
         {
             const double ph = 2.0 * kPi * i / 3.0;
-            const double d = ens::kCenterDelay + (i - 1) * spread + slowScale * ens::kDepthSlow * std::sin (phSlow + ph)
-                             + fastScale * ens::kDepthFast * std::sin (phFast + ph);
-            out[(size_t) i] = lines[(size_t) i].process (x, d);
+            const double d = ens::kCenterDelay + (i - 1) * spread
+                             + depthFactor * (slowScale * ens::kDepthSlow * std::sin (phSlow + ph)
+                                              + fastScale * ens::kDepthFast * std::sin (phFast + ph));
+            double n = 0.0;
+            if (noiseAmount > 0.0)
+            {
+                const double w = noiseAmount * noise[(size_t) i].next();
+                n = (noiseG * w + noiseZ[(size_t) i]) / (1.0 + noiseG); // first-order low-pass (TPT)
+                noiseZ[(size_t) i] = 2.0 * n - noiseZ[(size_t) i];
+            }
+            out[(size_t) i] = lines[(size_t) i].process (x, d, n);
         }
         phSlow = std::fmod (phSlow + dSlow, 2.0 * kPi);
         phFast = std::fmod (phFast + dFast, 2.0 * kPi);
@@ -131,5 +156,9 @@ private:
     std::array<BbdLine, kLines> lines;
     double phSlow = 0.0, phFast = 0.0, dSlow = 0.0, dFast = 0.0;
     double spread = 0.0;
+    double lfoRateFactor = 1.0, depthFactor = 1.0, noiseAmount = 0.0;
+    std::array<WhiteNoise, kLines> noise;
+    std::array<double, kLines> noiseZ {};
+    double noiseG = 0.0;
 };
 } // namespace logan

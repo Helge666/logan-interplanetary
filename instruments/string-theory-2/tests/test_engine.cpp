@@ -11,7 +11,15 @@ namespace
 {
 constexpr double kPi = 3.14159265358979323846;
 
-std::vector<float> render (double sr, double seconds, int note, logan::EngineParams p = {}, double holdSeconds = -1.0)
+// The clean model: no noise, hum or drift (tested separately).
+logan::EngineParams quiet()
+{
+    logan::EngineParams p;
+    p.noiseAmount = p.humAmount = p.driftAmount = 0.0;
+    return p;
+}
+
+std::vector<float> render (double sr, double seconds, int note, logan::EngineParams p = quiet(), double holdSeconds = -1.0)
 {
     logan::LoganEngine engine;
     engine.setParams (p);
@@ -61,7 +69,7 @@ double db (double v) { return 20.0 * std::log10 (v + 1e-30); }
 
 logan::EngineParams onlyCello()
 {
-    logan::EngineParams p;
+    auto p = quiet();
     p.mode = logan::Mode::ACC;
     p.drawbar = { { { 0.0, 0.0, 1.0 }, { 0.0, 0.0, 1.0 } } };
     p.attack = { 0.0, 0.0 };
@@ -105,7 +113,7 @@ TEST_CASE ("keyboard maps MIDI notes to 49 keys and ignores notes outside")
 TEST_CASE ("split key decides bass or treble section")
 {
     logan::LoganEngine engine;
-    logan::EngineParams p;
+    auto p = quiet();
     p.splitKey = 12;
     engine.setParams (p);
     REQUIRE (engine.isBassKey (11));
@@ -148,7 +156,7 @@ TEST_CASE ("tuning follows the MK50240 divisors with A4 = 440 Hz")
 TEST_CASE ("sound is independent of the sample rate")
 {
     // A3 key (cello 220, viola 440, violin 880 Hz) with all treble drawbars open.
-    logan::EngineParams p;
+    auto p = quiet();
     p.splitKey = 0;
     p.attack = { 0.0, 0.0 };
     p.mode = logan::Mode::ACC; // dry path; the ensemble has its own test
@@ -207,7 +215,7 @@ std::vector<double> bandLevels (const std::vector<float>& x, double sr, size_t s
 
 TEST_CASE ("ensemble (mode O) sounds the same at all sample rates")
 {
-    logan::EngineParams p;
+    auto p = quiet();
     p.splitKey = 0;
     p.attack = { 0.0, 0.0 };
     p.mode = logan::Mode::O;
@@ -254,7 +262,7 @@ TEST_CASE ("ACC is static, O modulates")
 TEST_CASE ("bass is monophonic: lowest bass key, one octave below")
 {
     const double sr = 48000.0;
-    logan::EngineParams p;
+    auto p = quiet();
     p.mode = logan::Mode::ACC;
     p.drawbar = { { { 0.0, 0.0, 0.0 }, { 0.0, 0.0, 0.0 } } };
     p.bassLevel = 1.0;
@@ -270,4 +278,64 @@ TEST_CASE ("bass is monophonic: lowest bass key, one octave below")
     const double a55 = amplitude (l, sr, 55.0, start, len);  // A1 = lowest key - 12
     const double e82 = amplitude (l, sr, 82.4, start, len);  // E2 = would be the higher key - 12
     REQUIRE (a55 > 10.0 * e82);
+}
+
+TEST_CASE ("noise floor has the same spectral density at every sample rate")
+{
+    auto p = quiet();
+    p.noiseAmount = 1.0;
+    p.mode = logan::Mode::ACC;
+    std::vector<double> ref;
+    for (double sr : { 48000.0, 44100.0, 96000.0 })
+    {
+        const auto x = render (sr, 1.2, -1, p);
+        const auto b = bandLevels (x, sr, (size_t) (0.2 * sr), (size_t) (1.0 * sr));
+        if (ref.empty())
+            ref = b;
+        else
+            for (size_t i = 7; i < b.size(); ++i) // 1 kHz .. 6.3 kHz (enough bins for a stable estimate)
+                REQUIRE (b[i] == Catch::Approx (ref[i]).margin (1.0));
+    }
+}
+
+TEST_CASE ("mains hum follows the 50/60 Hz setting")
+{
+    const double sr = 48000.0;
+    auto p = quiet();
+    p.humAmount = 1.0;
+    p.mainsHz = 50.0;
+    auto x = render (sr, 1.2, -1, p);
+    REQUIRE (amplitude (x, sr, 50.0, 12000, 32768) > 10.0 * amplitude (x, sr, 60.0, 12000, 32768));
+    p.mainsHz = 60.0;
+    x = render (sr, 1.2, -1, p);
+    REQUIRE (amplitude (x, sr, 60.0, 12000, 32768) > 10.0 * amplitude (x, sr, 50.0, 12000, 32768));
+}
+
+TEST_CASE ("unit tolerances are deterministic per unit and differ between units")
+{
+    const double sr = 48000.0;
+    auto p = quiet();
+    p.tolerance = 1.0;
+    p.unitSeed = 7;
+    const auto a = render (sr, 0.3, 60, p);
+    const auto b = render (sr, 0.3, 60, p);
+    REQUIRE (a == b);
+    p.unitSeed = 8;
+    const auto c = render (sr, 0.3, 60, p);
+    REQUIRE (a != c);
+}
+
+TEST_CASE ("noise gate attenuates the idle noise by its range")
+{
+    const double sr = 48000.0;
+    auto p = quiet();
+    p.noiseAmount = 1.0;
+    p.mode = logan::Mode::ACC;
+    const auto open = render (sr, 1.0, -1, p);
+    p.gate = true;
+    p.gateThresholdDb = -40.0;
+    p.gateRangeDb = 20.0;
+    const auto gated = render (sr, 1.0, -1, p);
+    const double diff = db (rms (open, 24000, 24000)) - db (rms (gated, 24000, 24000));
+    REQUIRE (diff == Catch::Approx (20.0).margin (1.0));
 }
