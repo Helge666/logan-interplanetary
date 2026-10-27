@@ -9,6 +9,7 @@
 // --set names (values like the plugin: drawbars/envelopes 0..10):
 //   treble_violin treble_viola treble_cello bass_violin bass_viola bass_cello
 //   treble_attack treble_sustain bass_attack bass_sustain tuning(cents) split lowest(MIDI) direct volume(linear) pulse_scale tau_scale
+//   mode (0 O, 1 ACC, 2 SOLO, 3 ORCH, 4 ORGAN) bass_bass bass_perc stereo(0/1)
 
 #include <dsp/LoganEngine.h>
 
@@ -77,6 +78,10 @@ bool applySetting (logan::EngineParams& p, const std::string& name, double v)
     if (name == "direct") return p.directMix = v, true;
     if (name == "volume") return p.masterVolume = (float) v, true;
     if (name == "pulse_scale") return p.pulseScale = v, true;
+    if (name == "mode") return p.mode = static_cast<logan::Mode> ((int) v), true;
+    if (name == "bass_bass") return p.bassLevel = v / 10.0, true;
+    if (name == "bass_perc") return p.percLevel = v / 10.0, true;
+    if (name == "stereo") return p.stereo = v > 0.5, true;
     if (name == "tau_scale") return p.tauScale = v, true;
     return false;
 }

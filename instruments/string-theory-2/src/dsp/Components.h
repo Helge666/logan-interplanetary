@@ -29,8 +29,8 @@ inline constexpr std::array<double, kMaxStage> kTimingC { 2.2e-9, 4.7e-9, 6.8e-9
 // Coupling capacitor of the pulse shaper per stage (470p, 1n, 2n2, 10n, 47n, 100n; stage 6 extrapolated).
 inline constexpr std::array<double, kMaxStage> kCouplingC { 470e-12, 1e-9, 2.2e-9, 10e-9, 47e-9, 100e-9, 220e-9 };
 // Effective resistance x log factor turning the coupling capacitor into the discharge pulse width.
-// Calibration constant (A/B against the dry recording).
-inline constexpr double kPulseWidthPerFarad = 6.4e3;
+// Calibration constant (A/B against the dry recording; the data favour short pulses).
+inline constexpr double kPulseWidthPerFarad = 6.4e2;
 // Upper bound of the discharge pulse as a fraction of the period.
 inline constexpr double kMaxPulseFraction = 0.25;
 

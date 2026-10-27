@@ -37,6 +37,10 @@ void LoganRunsProcessor::updateEngineParams()
         p.attack[sec] = *state.getRawParameterValue (logan::param::attack[sec]) / 10.0;
         p.sustain[sec] = *state.getRawParameterValue (logan::param::sustain[sec]) / 10.0;
     }
+    p.bassLevel = *state.getRawParameterValue (logan::param::bassBass) / 10.0;
+    p.percLevel = *state.getRawParameterValue (logan::param::bassPerc) / 10.0;
+    p.mode = static_cast<logan::Mode> (static_cast<int> (*state.getRawParameterValue (logan::param::mode)));
+    p.stereo = *state.getRawParameterValue (logan::param::stereo) > 0.5f;
     engine.setParams (p);
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (
         state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));

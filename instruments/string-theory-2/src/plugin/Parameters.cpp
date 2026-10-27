@@ -47,6 +47,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
             ParameterID { sustain[sec], 1 }, sustainNames[sec], NormalisableRange<float> { 0.0f, 10.0f, 0.01f }, 5.0f));
     }
 
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { bassBass, 1 }, "Bass", NormalisableRange<float> { 0.0f, 10.0f, 0.01f }, 6.0f));
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { bassPerc, 1 }, "Perc", NormalisableRange<float> { 0.0f, 10.0f, 0.01f }, 0.0f));
+    layout.add (std::make_unique<AudioParameterChoice> (
+        ParameterID { mode, 1 }, "Mode", StringArray { "O", "ACC.", "SOLO", "ORCH.", "ORGAN" }, 0));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { stereo, 1 }, "Stereo Ensemble", false));
+
     return layout;
 }
 } // namespace logan::param

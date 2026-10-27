@@ -50,12 +50,18 @@ public:
         setLevel (1.0);
     }
 
-    // Drawbar position 0..1 (slider travel); applies the 10KA (log) taper.
-    void setLevel (double travel)
+    // 10KA (log) pot taper: wiper position for a slider travel 0..1 (10 % at mid travel).
+    static double taper (double travel)
     {
         travel = std::clamp (travel, 0.0, 1.0);
-        constexpr double k = 4.394449154672439; // 2 ln 9: 10 % of the resistance at mid travel
-        const double alpha = (std::exp (k * travel) - 1.0) / (std::exp (k) - 1.0);
+        constexpr double k = 4.394449154672439; // 2 ln 9
+        return (std::exp (k * travel) - 1.0) / (std::exp (k) - 1.0);
+    }
+
+    // Drawbar position 0..1 (slider travel).
+    void setLevel (double travel)
+    {
+        const double alpha = taper (travel);
         if (std::fabs (alpha - wiperAlpha) > 1e-12)
         {
             wiperAlpha = alpha;

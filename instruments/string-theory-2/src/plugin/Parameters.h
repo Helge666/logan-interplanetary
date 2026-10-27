@@ -19,6 +19,10 @@ inline constexpr std::array<std::array<const char*, 3>, 2> drawbar { { { "treble
                                                                        { "bass_violin", "bass_viola", "bass_cello" } } };
 inline constexpr std::array<const char*, 2> attack { "treble_attack", "bass_attack" };
 inline constexpr std::array<const char*, 2> sustain { "treble_sustain", "bass_sustain" };
+inline constexpr const char* bassBass = "bass_bass";
+inline constexpr const char* bassPerc = "bass_perc";
+inline constexpr const char* mode = "mode"; // choice: O, ACC, SOLO, ORCH, ORGAN
+inline constexpr const char* stereo = "stereo";
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace logan::param

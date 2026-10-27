@@ -7,11 +7,15 @@
 //   -> keying cells per key and footage (RC "shark fin", amplitude = key envelope)
 //   -> six footage busses (treble/bass x 4'/8'/16', split movable)
 //   -> register networks (CR ladders + drawbar pots)
-//   -> LM3900 summer (560K || 68p) -> mode-network RC low-pass (100K/1n) -> coupling high-pass
-//   -> output (mono, both channels)
-// Not yet: modes, ensemble, bass/perc, output stage, noise.
+//   -> LM3900 summer (560K || 68p), plus the monophonic bass/perc section (Mod. 118)
+//   -> mode routing: ACC = dry path through the 100K/1n network; O / ORCH / ORGAN = three BBD
+//      lines (Mod. 120/121); SOLO = one BBD line through the SOLO network
+//   -> coupling high-pass -> output (mono; optional stereo spread of the three lines)
+// Not yet: output stage saturation, noise, hum, drift (M4).
 
+#include "BassPerc.h"
 #include "Components.h"
+#include "Ensemble.h"
 #include "KeyerWave.h"
 #include "Register.h"
 #include "ToneGenerator.h"
@@ -42,6 +46,41 @@ enum Section
     kNumSections = 2
 };
 
+// Panel buttons (exclusive, like the hardware).
+enum class Mode
+{
+    O = 0,
+    ACC,
+    SOLO,
+    ORCH,
+    ORGAN
+};
+inline constexpr int kNumModes = 5;
+
+namespace mode
+{
+// Per-mode routing gains and ensemble depth scales (calibrated, analysis/M2_CALIBRATION.md).
+struct Routing
+{
+    double dry, lines, solo, slowDepth, fastDepth;
+};
+inline constexpr std::array<Routing, kNumModes> kRouting { {
+    { 0.0, 1.0, 0.0, 1.0, 1.0 },  // O
+    { 1.0, 0.0, 0.0, 1.0, 1.0 },  // ACC (dry)
+    { 0.0, 0.0, 1.0, 1.0, 1.0 },  // SOLO (one line)
+    { 0.0, 1.0, 0.0, 1.0, 1.0 },  // ORCH (like O + register preset)
+    { 0.0, 1.0, 0.0, 0.7, 0.25 }, // ORGAN (reduced, mostly slow modulation)
+} };
+// ORCH recalls a fixed register mix (drawbar travel 0..1, [section][footage]).
+inline constexpr std::array<std::array<double, 3>, 2> kOrchDrawbars { { { 0.85, 1.0, 1.0 }, { 0.85, 1.0, 1.0 } } };
+inline constexpr double kLineGain = 0.40;     // per BBD line relative to the dry path
+inline constexpr double kSoloGain = 0.75;
+inline constexpr double kSoloShelfHz = 250.0; // SOLO network: low shelf
+inline constexpr double kSoloShelfDb = -4.0;
+inline constexpr double kBassGain = 0.6, kPercGain = 0.8; // bass/perc volts at full drawbar
+inline constexpr double kRampSeconds = 0.015; // click-free mode switching
+} // namespace mode
+
 struct EngineParams
 {
     float masterVolume = 1.0f; // linear gain
@@ -58,6 +97,10 @@ struct EngineParams
 
     // Gain of the unfiltered 100K paths in the dry mix (mode dependent; calibration).
     double directMix = 0.0;
+
+    Mode mode = Mode::O;
+    double bassLevel = 0.0, percLevel = 0.0; // drawbar travel 0..1 (Mod. 118)
+    bool stereo = false;                     // spread the three BBD lines left / right / centre (not original)
 
     // Calibration scales for the keying cell waveform (1 = values from Components.h).
     double pulseScale = 1.0;
@@ -88,6 +131,10 @@ public:
         summerG = std::tan (kPi * summerCutoff() / sampleRate);
         modeNetG = std::tan (kPi / (2.0 * kPi * hw::kModeNetR * hw::kModeNetC) / sampleRate);
         dcG = std::tan (kPi * kDcBlockHz / sampleRate);
+        soloShelfG = std::tan (kPi * mode::kSoloShelfHz / sampleRate);
+        rampCoeff = 1.0 - std::exp (-1.0 / (mode::kRampSeconds * sampleRate));
+        ensemble.prepare (sampleRate);
+        bassPerc.prepare (sampleRate);
         updateEnvelopeCoefficients();
         reset();
     }
@@ -100,7 +147,10 @@ public:
         for (auto& sec : registers)
             for (auto& r : sec)
                 r.reset();
-        summerZ = modeNetZ = dcZ = 0.0;
+        summerZ = modeNetZ = dcZ = dcZR = soloShelfZ = 0.0;
+        ensemble.reset();
+        bassPerc.reset();
+        routing = target();
     }
 
     void setParams (const EngineParams& p)
@@ -119,9 +169,13 @@ public:
             allNotesOff();
             updateCellMap();
         }
+        const bool orch = params.mode == Mode::ORCH;
         for (int sec = 0; sec < kNumSections; ++sec)
             for (int f = 0; f < kNumFootages; ++f)
-                registers[(size_t) sec][(size_t) f].setLevel (params.drawbar[(size_t) sec][(size_t) f]);
+                registers[(size_t) sec][(size_t) f].setLevel (orch ? mode::kOrchDrawbars[(size_t) sec][(size_t) f]
+                                                                   : params.drawbar[(size_t) sec][(size_t) f]);
+        bassGain = mode::kBassGain * Register::taper (params.bassLevel);
+        percGain = mode::kPercGain * Register::taper (params.percLevel);
         updateEnvelopeCoefficients();
     }
     const EngineParams& getParams() const { return params; }
@@ -164,6 +218,16 @@ public:
         const double outScale = params.masterVolume / hw::kOutputVoltsFullScale;
         std::array<std::array<double, hw::kMaxStage>, ToneGenerator::kNumNotes> wave {};
 
+        // Monophonic bass: lowest held key of the bass section, one octave below (divider + 1).
+        int bassKey = -1, bassNote = 0, bassStage = 0;
+        for (int k = 0; k < std::min (params.splitKey, kNumKeys); ++k)
+            if (keyDown[(size_t) k] && ToneGenerator::locate (params.lowestNote + k, bassNote, bassStage))
+            {
+                bassKey = k;
+                break;
+            }
+        const auto goal = target();
+
         for (int n = 0; n < numSamples; ++n)
         {
             std::array<std::array<double, kNumFootages>, kNumSections> bus {};
@@ -202,16 +266,53 @@ public:
             const double x = summerIn * hw::kSummerR;
             const double vLp = (summerG * x + summerZ) / (1.0 + summerG);
             summerZ = 2.0 * vLp - summerZ;
-            // Mode network RC low-pass (TPT).
-            const double vMode = (modeNetG * vLp + modeNetZ) / (1.0 + modeNetG);
-            modeNetZ = 2.0 * vMode - modeNetZ;
-            // Coupling capacitor into the next stage: first-order high-pass (TPT).
-            const double vHpLp = (dcG * vMode + dcZ) / (1.0 + dcG);
-            dcZ = 2.0 * vHpLp - dcZ;
-            const auto y = (float) ((vMode - vHpLp) * outScale);
+            // Bass section (Mod. 118) enters the summers like the registers.
+            double bassOut = 0.0, percOut = 0.0;
+            bassPerc.process (bassKey, bassKey >= 0 ? tone.phase (bassNote, bassStage + 1) : 0.0,
+                              bassKey >= 0 ? tone.increment (bassNote, bassStage + 1) : 0.0, bassOut, percOut);
+            const double vSum = vLp + bassGain * bassOut + percGain * percOut;
 
-            left[n] = y;
-            right[n] = y;
+            // Smoothed mode routing.
+            routing.dry += (goal.dry - routing.dry) * rampCoeff;
+            routing.lines += (goal.lines - routing.lines) * rampCoeff;
+            routing.solo += (goal.solo - routing.solo) * rampCoeff;
+            routing.slowDepth += (goal.slowDepth - routing.slowDepth) * rampCoeff;
+            routing.fastDepth += (goal.fastDepth - routing.fastDepth) * rampCoeff;
+
+            // ACC / dry path: mode network RC low-pass (TPT).
+            const double vMode = (modeNetG * vSum + modeNetZ) / (1.0 + modeNetG);
+            modeNetZ = 2.0 * vMode - modeNetZ;
+
+            // Ensemble lines (run continuously so a mode switch never starts from silence).
+            std::array<double, Ensemble::kLines> line {};
+            ensemble.process (vSum, routing.slowDepth, routing.fastDepth, line);
+
+            // SOLO network on line 0: low shelf (TPT one-pole split).
+            const double shelfLp = (soloShelfG * line[0] + soloShelfZ) / (1.0 + soloShelfG);
+            soloShelfZ = 2.0 * shelfLp - soloShelfZ;
+            const double solo = line[0] + (soloShelfGain - 1.0) * shelfLp;
+
+            const double common = routing.dry * vMode + routing.solo * mode::kSoloGain * solo;
+            const double g = routing.lines * mode::kLineGain;
+            double l = common, r = common;
+            if (params.stereo)
+            {
+                l += g * (1.5 * line[0] + 0.75 * line[2]);
+                r += g * (1.5 * line[1] + 0.75 * line[2]);
+            }
+            else
+            {
+                l += g * (line[0] + line[1] + line[2]);
+                r = l;
+            }
+
+            // Coupling capacitor into the next stage: first-order high-pass (TPT), per channel.
+            const double hl = (dcG * l + dcZ) / (1.0 + dcG);
+            dcZ = 2.0 * hl - dcZ;
+            const double hr = (dcG * r + dcZR) / (1.0 + dcG);
+            dcZR = 2.0 * hr - dcZR;
+            left[n] = (float) ((l - hl) * outScale);
+            right[n] = (float) ((r - hr) * outScale);
             tone.advance();
         }
     }
@@ -230,6 +331,8 @@ private:
     static constexpr double kDcBlockHz = 1.0 / (2.0 * kPi * 1.0e-6 * 470.0e3);
 
     static double summerCutoff() { return 1.0 / (2.0 * kPi * hw::kSummerR * hw::kSummerC); }
+
+    mode::Routing target() const { return mode::kRouting[(size_t) params.mode]; }
 
     static const hw::Ladder& ladderFor (int sec, int f)
     {
@@ -296,6 +399,12 @@ private:
     std::array<double, kNumKeys> envelope {};
     std::array<double, kNumSections> attackCoeff {}, releaseCoeff {};
     std::array<std::array<Register, kNumFootages>, kNumSections> registers;
-    double summerG = 0.0, summerZ = 0.0, modeNetG = 0.0, modeNetZ = 0.0, dcG = 0.0, dcZ = 0.0;
+    double summerG = 0.0, summerZ = 0.0, modeNetG = 0.0, modeNetZ = 0.0, dcG = 0.0, dcZ = 0.0, dcZR = 0.0;
+    double soloShelfG = 0.0, soloShelfZ = 0.0, rampCoeff = 1.0;
+    const double soloShelfGain = std::pow (10.0, mode::kSoloShelfDb / 20.0);
+    double bassGain = 0.0, percGain = 0.0;
+    mode::Routing routing {};
+    Ensemble ensemble;
+    BassPerc bassPerc;
 };
 } // namespace logan

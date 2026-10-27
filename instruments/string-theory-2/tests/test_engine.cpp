@@ -62,6 +62,7 @@ double db (double v) { return 20.0 * std::log10 (v + 1e-30); }
 logan::EngineParams onlyCello()
 {
     logan::EngineParams p;
+    p.mode = logan::Mode::ACC;
     p.drawbar = { { { 0.0, 0.0, 1.0 }, { 0.0, 0.0, 1.0 } } };
     p.attack = { 0.0, 0.0 };
     return p;
@@ -150,6 +151,7 @@ TEST_CASE ("sound is independent of the sample rate")
     logan::EngineParams p;
     p.splitKey = 0;
     p.attack = { 0.0, 0.0 };
+    p.mode = logan::Mode::ACC; // dry path; the ensemble has its own test
     const double f0 = 220.0;
     std::vector<double> ref;
     for (double sr : { 48000.0, 44100.0, 96000.0, 192000.0 })
@@ -184,4 +186,88 @@ TEST_CASE ("release is exponential with the configured time constant")
     const double b = rms (x, (size_t) (0.8 * sr), win);
     const double measuredTau = 0.2 / std::log (a / b);
     REQUIRE (measuredTau == Catch::Approx (tau).epsilon (0.03));
+}
+
+namespace
+{
+// Energy in 1/3-octave bands from 200 Hz to 6.3 kHz (dB), via a plain DFT over the window.
+std::vector<double> bandLevels (const std::vector<float>& x, double sr, size_t start, size_t len)
+{
+    std::vector<double> out;
+    for (double c = 200.0; c < 6500.0; c *= std::pow (2.0, 1.0 / 3.0))
+    {
+        double e = 0.0;
+        for (double f = c / std::pow (2.0, 1.0 / 6.0); f < c * std::pow (2.0, 1.0 / 6.0); f += 2.0 * sr / (double) len)
+            e += std::pow (amplitude (x, sr, f, start, len), 2.0);
+        out.push_back (10.0 * std::log10 (e + 1e-30));
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE ("ensemble (mode O) sounds the same at all sample rates")
+{
+    logan::EngineParams p;
+    p.splitKey = 0;
+    p.attack = { 0.0, 0.0 };
+    p.mode = logan::Mode::O;
+    std::vector<double> ref;
+    for (double sr : { 48000.0, 44100.0, 96000.0 })
+    {
+        const auto x = render (sr, 0.9, 57, p);
+        const auto b = bandLevels (x, sr, (size_t) (0.4 * sr), (size_t) (0.4 * sr));
+        if (ref.empty())
+            ref = b;
+        else
+        {
+            // Strong bands within 0.75 dB; weak top bands within 1.25 dB (Hermite delay interpolation
+            // loses a little more near 6 kHz at 44.1/48 kHz than at 96 kHz).
+            const double top = *std::max_element (ref.begin(), ref.end());
+            for (size_t i = 0; i < b.size(); ++i)
+                if (ref[i] > top - 30.0)
+                    REQUIRE (b[i] == Catch::Approx (ref[i]).margin (ref[i] > top - 20.0 ? 0.75 : 1.25));
+        }
+    }
+}
+
+TEST_CASE ("ACC is static, O modulates")
+{
+    const double sr = 48000.0;
+    auto p = onlyCello();
+    auto levelSpread = [&] (logan::Mode m)
+    {
+        p.mode = m;
+        const auto x = render (sr, 2.5, 60, p);
+        double lo = 1e9, hi = -1e9;
+        for (double t = 0.8; t < 2.4; t += 0.05) // 1046 Hz partial (h4) amplitude over time
+        {
+            const double a = db (amplitude (x, sr, 4.0 * 261.42, (size_t) (t * sr), 4096));
+            lo = std::min (lo, a);
+            hi = std::max (hi, a);
+        }
+        return hi - lo;
+    };
+    REQUIRE (levelSpread (logan::Mode::ACC) < 0.5);
+    REQUIRE (levelSpread (logan::Mode::O) > 3.0);
+}
+
+TEST_CASE ("bass is monophonic: lowest bass key, one octave below")
+{
+    const double sr = 48000.0;
+    logan::EngineParams p;
+    p.mode = logan::Mode::ACC;
+    p.drawbar = { { { 0.0, 0.0, 0.0 }, { 0.0, 0.0, 0.0 } } };
+    p.bassLevel = 1.0;
+    logan::LoganEngine engine;
+    engine.setParams (p);
+    engine.prepare (sr, 256);
+    engine.noteOn (45); // A2 key (bass section)
+    engine.noteOn (52); // E3 key (bass section, higher)
+    std::vector<float> l ((size_t) sr), r ((size_t) sr);
+    for (size_t pos = 0; pos < l.size(); pos += 256)
+        engine.process (l.data() + pos, r.data() + pos, (int) std::min<size_t> (256, l.size() - pos));
+    const size_t start = 12000, len = 32768;
+    const double a55 = amplitude (l, sr, 55.0, start, len);  // A1 = lowest key - 12
+    const double e82 = amplitude (l, sr, 82.4, start, len);  // E2 = would be the higher key - 12
+    REQUIRE (a55 > 10.0 * e82);
 }
