@@ -110,7 +110,50 @@ body {
   transition: transform .12s ease, background .12s ease;
 }
 .item.on .toggle .pill::after { transform: translateX(1.2rem); background: var(--accent); box-shadow: 0 0 .5rem rgba(239, 188, 101, .55); }
-.choice-text { font-size: .85rem; color: var(--text); }
+.dropdown {
+  height: 2.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dropdown .choice-text, .dropdown .caret { padding: .15rem 0; }
+.dropdown .choice-text {
+  min-width: 2.6rem;
+  padding: .15rem .1rem .15rem .4rem;
+  border: 1px solid var(--bar-line);
+  border-right: none;
+  border-radius: .25rem 0 0 .25rem;
+  background: #0f1011;
+  font-size: .85rem;
+  color: var(--text);
+  text-align: center;
+}
+.dropdown .caret {
+  padding: .15rem .35rem .15rem .25rem;
+  border: 1px solid var(--bar-line);
+  border-left: none;
+  border-radius: 0 .25rem .25rem 0;
+  background: #0f1011;
+  font-size: .85rem;
+  color: var(--accent);
+}
+.item.kind-choice:hover .dropdown span, .item.kind-choice.active .dropdown span { border-color: #4a4e50; }
+
+.menu {
+  position: fixed;
+  z-index: 10;
+  padding: .25rem 0;
+  background: #17191a;
+  border: 1px solid #3a3e40;
+  border-radius: .3rem;
+  box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .6);
+  font-size: .85rem;
+  color: var(--text);
+}
+.menu-item { padding: .3rem .9rem .3rem 1.4rem; cursor: pointer; white-space: nowrap; position: relative; }
+.menu-item:hover { background: #2a2d2f; }
+.menu-item.current { color: var(--accent); }
+.menu-item.current::before { content: "\2713"; position: absolute; left: .45rem; }
 
 .brand {
   width: 9rem;

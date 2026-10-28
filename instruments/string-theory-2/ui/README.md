@@ -22,8 +22,8 @@ editor keeps this aspect ratio when resized). Everything scales with the width (
   Drag, mouse wheel (Shift = fine), double-click = default. Computer keys A W S E D F T G Z H U J K O L P Ö
   play from the second C.
 - **Bar (Arturia style):** readout of the control under the mouse (idle: the active mode) | OUTPUT: volume,
-  stereo (Mono / Wide / Dual, click to cycle) | KEYBOARD: lowest key, split (first treble key) | CHARACTER:
-  noise, hum, mains, drift | UNIT: tolerance, unit | GATE: on/off, threshold, range, release. Knobs and
+  stereo (dropdown: Mono / Wide / Dual) | KEYBOARD: lowest key, split (first treble key) | CHARACTER:
+  noise, hum, mains (dropdown), drift | UNIT: tolerance, unit | GATE: on/off, threshold, range, release. Knobs and
   steppers: drag vertically, wheel, double-click.
 
 ## Bridge (ui/plugin.js ↔ src/plugin/PluginEditor.cpp)
@@ -32,7 +32,7 @@ All values are normalised (0..1), like host automation; the plugin parameters ar
 
 | Direction | Name | Payload |
 |---|---|---|
-| JS → C++ | `loganHello()` | returns `{params: [{id, name, value, default, text, steps}]}` |
+| JS → C++ | `loganHello()` | returns `{params: [{id, name, value, default, text, steps, choices?}]}` (`choices`: entry names of choice parameters) |
 | JS → C++ | `loganSet(id, value)` | sets a parameter (wrapped in a gesture if none is open) |
 | JS → C++ | `loganGesture(id, active)` | begin/end of a drag, for host automation recording |
 | JS → C++ | `loganNote(key, on)` | key index 0..48; the plugin adds the octave |

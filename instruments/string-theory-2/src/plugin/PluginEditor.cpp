@@ -242,6 +242,13 @@ juce::var LoganRunsEditor::helloPayload()
         o->setProperty ("default", p->getDefaultValue());
         o->setProperty ("text", p->getText (v, 32) + (p->getLabel().isEmpty() ? "" : " " + p->getLabel()));
         o->setProperty ("steps", stepped ? p->getNumSteps() : 0);
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (p))
+        {
+            juce::Array<juce::var> names;
+            for (const auto& name : choice->choices)
+                names.add (name);
+            o->setProperty ("choices", names);
+        }
         list.add (juce::var (o));
     }
     auto* o = new juce::DynamicObject();

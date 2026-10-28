@@ -347,7 +347,7 @@ function buildBar() {
       if (item.kind === "knob") body = `<svg class="knob" viewBox="0 0 40 40"><path class="track" d="${arc(KNOB_MIN, KNOB_MAX, 16)}"/><path class="value" d=""/><circle class="face" cx="20" cy="20" r="11.5"/><line class="pointer" x1="20" y1="20" x2="20" y2="10.5"/></svg>`;
       else if (item.kind === "stepper") body = `<div class="stepper"><span class="value"></span></div>`;
       else if (item.kind === "switch") body = `<div class="toggle"><div class="pill"></div></div>`;
-      else body = `<div class="toggle"><span class="choice-text"></span></div>`;
+      else body = `<div class="dropdown"><span class="choice-text"></span><span class="caret">▾</span></div>`;
       el.innerHTML = body + `<div class="item-label">${item.label}</div>`;
       s.append(el);
       barItems.set(item.id, { el, kind: item.kind });
@@ -361,13 +361,12 @@ function attachBarItem(el, item) {
   const id = item.id;
   el.addEventListener("pointerenter", () => showReadout(id));
   el.addEventListener("pointerleave", () => { if (!drag) showReadout(null); });
-  if (item.kind === "switch" || item.kind === "choice") {
-    // Switch: on/off. Choice: the next entry, wrapping around.
-    el.addEventListener("click", () => {
-      const p = P.get(id), steps = Math.max(p?.steps ?? 2, 2), v = p?.value ?? 0;
-      const next = item.kind === "switch" ? (v > 0.5 ? 0 : 1) : ((Math.round(v * (steps - 1)) + 1) % steps) / (steps - 1);
-      beginGesture(id); setParam(id, next); endGesture(); showReadout(id);
-    });
+  if (item.kind === "switch") {
+    el.addEventListener("click", () => { beginGesture(id); setParam(id, (P.get(id)?.value ?? 0) > 0.5 ? 0 : 1); endGesture(); showReadout(id); });
+    return;
+  }
+  if (item.kind === "choice") {
+    el.addEventListener("click", () => (menu?.owner === el ? closeMenu() : openMenu(el, id)));
     return;
   }
   el.addEventListener("pointerdown", e => {
@@ -404,6 +403,45 @@ function attachBarItem(el, item) {
 }
 let drag = null;
 
+// Dropdown for choice parameters: opens upwards (the bar is at the bottom), current entry marked.
+let menu = null;
+function openMenu(el, id) {
+  closeMenu();
+  const p = P.get(id), names = p?.choices ?? [];
+  if (!names.length) return;
+  const current = Math.round(p.value * (names.length - 1));
+  const box = document.createElement("div");
+  box.className = "menu";
+  names.forEach((name, i) => {
+    const option = document.createElement("div");
+    option.className = "menu-item" + (i === current ? " current" : "");
+    option.textContent = name;
+    option.addEventListener("click", e => {
+      e.stopPropagation();
+      beginGesture(id); setParam(id, names.length > 1 ? i / (names.length - 1) : 0); endGesture();
+      showReadout(id);
+      closeMenu();
+    });
+    box.append(option);
+  });
+  document.body.append(box);
+  const r = el.getBoundingClientRect();
+  box.style.minWidth = r.width + "px";
+  box.style.left = Math.min(r.left, innerWidth - box.offsetWidth - 4) + "px";
+  box.style.bottom = (innerHeight - r.top + 4) + "px";
+  menu = { box, owner: el };
+  el.classList.add("active");
+}
+function closeMenu() {
+  if (!menu) return;
+  menu.box.remove();
+  menu.owner.classList.remove("active");
+  menu = null;
+}
+document.addEventListener("pointerdown", e => { if (menu && !menu.box.contains(e.target) && !menu.owner.contains(e.target)) closeMenu(); });
+window.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+window.addEventListener("blur", closeMenu);
+
 function reflectBar(id) {
   const item = barItems.get(id);
   if (!item) return;
@@ -433,7 +471,8 @@ buildBar();
 function applyHostParams(list) {
   for (const p of list) {
     const known = P.get(p.id);
-    P.set(p.id, { name: p.name ?? known?.name ?? p.id, value: p.value, default: p.default ?? known?.default ?? 0, text: p.text, steps: p.steps ?? known?.steps ?? 0 });
+    P.set(p.id, { name: p.name ?? known?.name ?? p.id, value: p.value, default: p.default ?? known?.default ?? 0, text: p.text,
+                  steps: p.steps ?? known?.steps ?? 0, choices: p.choices ?? known?.choices });
     reflect(p.id);
   }
 }
@@ -448,6 +487,8 @@ function previewParams() {
   list.push({ id: "mode", name: "Mode", value: 0, default: 0, steps: NUM_MODES });
   const extra = { master_volume: [.82, 0], octave: [.5, 5], stereo_mode: [0, 3], noise: [.5, 0], hum: [.5, 0], mains: [0, 2], drift: [.5, 0], tolerance: [0, 0], unit: [0, 999], gate: [0, 2], gate_threshold: [.5, 0], gate_range: [.33, 0], gate_release: [.5, 0] };
   for (const [id, [v, steps]] of Object.entries(extra)) list.push({ id, value: v, default: v, steps });
+  list.find(p => p.id === "stereo_mode").choices = ["Mono", "Wide", "Dual"];
+  list.find(p => p.id === "mains").choices = ["50 Hz", "60 Hz"];
   return list;
 }
 
