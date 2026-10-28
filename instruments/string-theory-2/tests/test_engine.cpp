@@ -386,3 +386,25 @@ TEST_CASE ("IMPED. lowers the level and softens the top")
     const double lpDb = -10.0 * std::log10 (1.0 + std::pow (220.0 * 24 / fc, 2.0));
     REQUIRE (highDiff - lowDiff == Catch::Approx (lpDb).margin (0.15));
 }
+
+TEST_CASE ("a second take of the same unit differs in detail but not in sound")
+{
+    const double sr = 48000.0;
+    auto p = logan::EngineParams {}; // with noise, hum and drift
+    p.splitKey = 0;
+    p.attack = { 0.0, 0.0 };
+    p.mode = logan::Mode::O;
+    const auto a = render (sr, 1.5, 57, p);
+    p.take = 1;
+    const auto b = render (sr, 1.5, 57, p);
+    const auto start = (size_t) (0.5 * sr), len = (size_t) (1.0 * sr);
+    double ab = 0.0, aa = 0.0, bb = 0.0;
+    for (size_t i = start; i < start + len; ++i)
+    {
+        ab += (double) a[i] * b[i];
+        aa += (double) a[i] * a[i];
+        bb += (double) b[i] * b[i];
+    }
+    REQUIRE (ab / std::sqrt (aa * bb) < 0.98);                                   // not a copy: wide when panned L/R
+    REQUIRE (db (rms (a, start, len)) == Catch::Approx (db (rms (b, start, len))).margin (0.5)); // same level
+}

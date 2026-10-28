@@ -47,8 +47,10 @@ private:
     juce::AudioProcessorValueTreeState state;
     juce::MidiKeyboardState keyboardState; // on-screen keyboard of the test editor
     logan::LoganEngine engine;
+    logan::LoganEngine engine2; // second take of the same unit, right channel in Dual stereo
+    bool dual = false;
     juce::SmoothedValue<float> outputGain;
-    std::vector<float> monoScratch;
+    std::vector<float> scratchA, scratchB;
     int currentProgram = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoganRunsProcessor)

@@ -9,6 +9,7 @@ the generic test editor.
 |---|---|
 | `index.html`, `plugin.css`, `plugin.js` | Plugin page: the instrument plus the bar of extra features |
 | `gui/layout.js`, `gui/state.js`, `gui/assets/` | From Helge's GUI 02 (`Logan_GUI_02/`, not in Git), unchanged: coordinates, the parameter model and the graphics. The demo-only files (`assets/masters/`, the original photo) are left out. |
+| `gui/assets/instrument-plain.png` | GUI 02's background without the printed control labels, made by `tools/ui/retouch_labels.py` (Pillow, NumPy, SciPy). The labels are drawn as vector text by `plugin.js`, so they stay sharp at every size; the logos are still part of the photo. |
 
 ## Page layout
 
@@ -16,12 +17,14 @@ The instrument photo (reference size 2048 × 759) fills the width; below it is a
 editor keeps this aspect ratio when resized). Everything scales with the width (`1rem` = 1 % of the width).
 
 - **Instrument:** 8 drawbars, 4 envelope sliders, the 5 mode buttons (radio buttons: pressing one releases
-  the previous one, like the hardware), PITCH and IMPED. screws, the movable split diamond and the 49 keys.
+  the previous one, like the hardware), PITCH and IMPED. screws and the 49 keys (pressed keys get a shading
+  over the key top). The split diamond has its original size and only shows the split; it is set in the bar.
   Drag, mouse wheel (Shift = fine), double-click = default. Computer keys A W S E D F T G Z H U J K O L P Ö
   play from the second C.
 - **Bar (Arturia style):** readout of the control under the mouse (idle: the active mode) | OUTPUT: volume,
-  octave (shown as the lowest key), stereo | CHARACTER: noise, hum, mains, drift | UNIT: tolerance, unit |
-  GATE: on/off, threshold, range, release. Knobs and steppers: drag vertically, wheel, double-click.
+  stereo (Mono / Wide / Dual, click to cycle) | KEYBOARD: lowest key, split (first treble key) | CHARACTER:
+  noise, hum, mains, drift | UNIT: tolerance, unit | GATE: on/off, threshold, range, release. Knobs and
+  steppers: drag vertically, wheel, double-click.
 
 ## Bridge (ui/plugin.js ↔ src/plugin/PluginEditor.cpp)
 

@@ -29,8 +29,10 @@ const REGISTER_NAMES = ["O", "ACC.", "SOLO", "ORCH.", "ORGAN"];
 const BAR = [
   { title: "OUTPUT", items: [
     { id: "master_volume", label: "Volume", kind: "knob" },
-    { id: "octave", label: "Octave", kind: "stepper" },
-    { id: "stereo", label: "Stereo", kind: "switch" } ] },
+    { id: "stereo_mode", label: "Stereo", kind: "choice" } ] },
+  { title: "KEYBOARD", items: [
+    { id: "octave", label: "Lowest", kind: "stepper" },
+    { id: "split_key", label: "Split", kind: "stepper" } ] },
   { title: "CHARACTER", items: [
     { id: "noise", label: "Noise", kind: "knob" },
     { id: "hum", label: "Hum", kind: "knob" },
@@ -57,6 +59,11 @@ function paramText(id) {
   const p = P.get(id);
   if (!p) return "";
   if (id === "octave") return "C" + Math.round(p.value * (p.steps > 1 ? p.steps - 1 : 4)); // lowest key: C(octave + 1)
+  if (id === "split_key") {
+    // First treble key; 49 = the whole keyboard plays the bass section.
+    const keys = Math.round(p.value * NUM_KEYS);
+    return keys >= NUM_KEYS ? "—" : noteName(lowestNote() + keys);
+  }
   if (p.text !== undefined) return p.text;
   return Math.round(p.value * 100) + " %"; // preview without a plugin
 }
@@ -85,6 +92,8 @@ let readoutId = null;
 function label(id) {
   const g = GUI_OF[id];
   if (id === "mode") return "Mode";
+  if (id === "split_key") return "Treble from";
+  if (id === "octave") return "Lowest key";
   if (g) return C.get(g).label;
   return P.get(id)?.name ?? id;
 }
@@ -95,11 +104,15 @@ function showReadout(id) {
   document.getElementById("readout-name").textContent = label(shown);
   document.getElementById("readout-value").textContent = shown === "mode" ? REGISTER_NAMES[modeIndex()] : paramText(shown);
 }
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const noteName = midi => NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+const lowestNote = () => 12 * (Math.round((P.get("octave")?.value ?? 0.5) * 4) + 1);
 const modeIndex = () => Math.round((P.get("mode")?.value ?? 0) * (NUM_MODES - 1));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Instrument view (adapted from the GUI 02 browser adapter, main view only)
 
+const BACKGROUND = "assets/instrument-plain.png"; // GUI 02 background without the printed labels (tools/ui)
 const image = (path, r, cls = "") => `<image class="${cls}" href="gui/${path}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" preserveAspectRatio="none"/>`;
 const pts = p => p.map(v => v.join(",")).join(" ");
 const svg = document.createElementNS(NS, "svg");
@@ -110,8 +123,8 @@ function definition(c) {
   if (c.type === "slider") return `<g class="moving">${image(c.sprite, [-c.anchor[0], -c.anchor[1], ...c.spriteSize])}</g>`;
   if (c.type === "toggle") return image(c.up, c.rect, "up") + image(c.down, c.rect, "down");
   if (c.type === "rotary") return `<g transform="translate(${c.centre.join(" ")})"><circle r="7.4" fill="#080c0d"/><circle r="5.8" fill="url(#metal)" stroke="#333b3c" stroke-width=".7"/><g class="screw-slot"><path d="M-4.7 0H4.7" stroke="#090d0e" stroke-width="1.7"/><path d="M-4.5 1H4.5" stroke="#d4d0c7" stroke-opacity=".42" stroke-width=".5"/></g></g>`;
-  const [x0, x1, y] = c.rail;
-  return `<path d="M${x0} ${y} H${x1}" stroke="#999e9e" opacity=".42" stroke-width="1"/><path class="bass-rail" d="" stroke="#efbc65" opacity=".85" stroke-width="1.8"/><g class="moving">${image(c.sprite, [-7, -9, 14, 18])}</g>`;
+  // Split: the original white diamond above the keys (display only; set in the bar).
+  return `<g class="moving"><polygon points="0,-27.5 17.5,0 0,27.5 -17.5,0" fill="none" stroke="#e6e5df" stroke-width="1.8"/></g>`;
 }
 function hit(c) {
   const cls = c.type === "slider" ? "slider-hit" : c.type === "split" ? "split-hit" : "";
@@ -122,14 +135,48 @@ function hit(c) {
 }
 
 let layers = "", hits = "";
-for (const k of whiteThenBlack) layers += `<g data-visual="${k.id}">${image(k.up, k.rect, "up")}${image(k.down, k.rect, "down")}</g>`;
-for (const c of L.controls) layers += `<g data-visual="${c.id}" ${c.type === "slider" ? 'filter="url(#shadow)"' : ""}>${definition(c)}</g>`;
+// Panel lettering as vector text (removed from the photo by tools/ui/retouch_labels.py), so it stays sharp
+// at every size. Positions measured on the photo: [text, left, right, baseline]; textLength keeps the printed
+// width with any font.
+const LETTERING = [
+  { cls: "lt-panel", size: 10.8, items: [["O", 189, 200, 291], ["ACC.", 222, 248, 291], ["SOLO", 257, 286, 291], ["ORCH.", 292, 322, 291],
+    ["ORGAN", 328, 365, 291], ["PITCH", 410, 442, 291], ["IMPED.", 448, 480, 291]] },
+  { cls: "lt-panel", size: 10.2, items: [["Attack", 742, 785, 290], ["Sustain", 963, 1013, 291], ["Attack", 1395, 1438, 290], ["Sustain", 1616, 1665, 291.5]] },
+  { cls: "lt-plate-head", size: 9.6, items: [["BASS", 229, 263, 387], ["TREBLE", 422, 467, 387]] },
+  { cls: "lt-plate", size: 8, items: [["EXTRA", 125, 150, 372], ["BASS", 156, 182, 372]] },
+  { cls: "lt-plate", size: 9, items: [["PERC.", 111, 136, 539], ["BASS", 153, 177, 540], ["CELLO", 218, 247, 540], ["VIOLA", 261, 289, 540],
+    ["VIOLIN", 300, 335, 540], ["CELLO", 366, 396, 541], ["VIOLA", 410, 439, 541], ["VIOLIN", 450, 484, 541]] },
+];
+const LETTERING_LINES = [ // [x0, x1, y, class]
+  [693, 739, 287.5, "ln-panel"], [787, 829, 287.5, "ln-panel"], [920, 961, 287.5, "ln-panel"], [1015, 1058, 287.5, "ln-panel"],
+  [1347, 1393, 287.5, "ln-panel"], [1441, 1484, 287.5, "ln-panel"], [1572, 1615, 288.5, "ln-panel"], [1667, 1710, 288.5, "ln-panel"],
+  [150, 226, 383, "ln-plate"], [266, 345, 383, "ln-plate"], [397, 419, 383, "ln-plate"], [469, 489, 383, "ln-plate"],
+];
+function labels() {
+  let out = "";
+  for (const group of LETTERING)
+    for (const [text, x0, x1, y] of group.items) {
+      const fit = text.length > 1 ? ` textLength="${x1 - x0}" lengthAdjust="spacing"` : "";
+      out += `<text class="${group.cls}" x="${(x0 + x1) / 2}" y="${y}" font-size="${group.size}" text-anchor="middle"${fit}>${text}</text>`;
+    }
+  for (const [x0, x1, y, cls] of LETTERING_LINES) out += `<path class="${cls}" d="M${x0} ${y} H${x1}"/>`;
+  return `<g class="lettering">${out}</g>`;
+}
+
+// Pressed keys: the GUI 02 down sprite plus a shading over the key top, so the press reads at any size.
+for (const k of whiteThenBlack)
+  layers += `<g data-visual="${k.id}">${image(k.up, k.rect, "up")}${image(k.down, k.rect, "down")}<polygon class="press" points="${pts(k.polygon)}" fill="url(#press-${k.black ? "black" : "white"})" style="display:none"/></g>`;
+const splitControl = L.controls.find(c => c.type === "split");
+layers = `<g data-visual="${splitControl.id}">${definition(splitControl)}</g>` + layers; // below the slider caps
+for (const c of L.controls) if (c.type !== "split") layers += `<g data-visual="${c.id}" ${c.type === "slider" ? 'filter="url(#shadow)"' : ""}>${definition(c)}</g>`;
 for (const k of whiteThenBlack) hits += `<polygon class="control key-hit" data-control="${k.id}" points="${pts(k.polygon)}"/>`;
-for (const c of L.controls) hits += hit(c);
-svg.innerHTML = `<defs><radialGradient id="metal"><stop stop-color="#a8aaa2"/><stop offset=".6" stop-color="#727774"/><stop offset="1" stop-color="#343b3c"/></radialGradient><filter id="shadow" x="-65%" y="-65%" width="240%" height="250%"><feDropShadow dx="1.9" dy="3" stdDeviation="1.4" flood-color="#000" flood-opacity=".4"/></filter></defs>${image(L.background, [0, 0, 2048, 759])}${layers}${hits}`;
+for (const c of L.controls) if (c.type !== "split") hits += hit(c);
+svg.innerHTML = `<defs><radialGradient id="metal"><stop stop-color="#a8aaa2"/><stop offset=".6" stop-color="#727774"/><stop offset="1" stop-color="#343b3c"/></radialGradient><filter id="shadow" x="-65%" y="-65%" width="240%" height="250%"><feDropShadow dx="1.9" dy="3" stdDeviation="1.4" flood-color="#000" flood-opacity=".4"/></filter>`
+  + `<linearGradient id="press-white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".55" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>`
+  + `<linearGradient id="press-black" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient></defs>`
+  + `${image(BACKGROUND, [0, 0, 2048, 759])}${labels()}${layers}${hits}`;
 document.getElementById("instrument").append(svg);
 const visual = id => svg.querySelector(`[data-visual="${id}"]`);
-const hitOf = id => svg.querySelector(`[data-control="${id}"]`);
 
 function drawControl(id) {
   const c = C.get(id), key = K.get(id), v = visual(id);
@@ -138,16 +185,14 @@ function drawControl(id) {
     const on = key ? M.isHeld(key.index) : M.values[id];
     v.querySelector(".up").style.display = on ? "none" : "";
     v.querySelector(".down").style.display = on ? "" : "none";
+    if (key) v.querySelector(".press").style.display = on ? "" : "none";
   } else if (c.type === "slider") {
     const value = M.values[id];
     v.querySelector(".moving").setAttribute("transform", `translate(${c.start[0] + value * (c.end[0] - c.start[0])} ${c.start[1] + value * (c.end[1] - c.start[1])})`);
   } else if (c.type === "rotary") {
     v.querySelector(".screw-slot").setAttribute("transform", `rotate(${c.angleRange[0] + M.values[id] * (c.angleRange[1] - c.angleRange[0])})`);
   } else {
-    const x = c.boundaries[M.values[id]], y = c.rail[2];
-    v.querySelector(".moving").setAttribute("transform", `translate(${x} ${y})`);
-    v.querySelector(".bass-rail").setAttribute("d", `M${c.rail[0]} ${y} H${x}`);
-    hitOf(id).setAttribute("transform", `translate(${x} ${y})`);
+    v.querySelector(".moving").setAttribute("transform", `translate(${c.boundaries[M.values[id]]} 313)`);
   }
 }
 const dirty = new Set();
@@ -199,7 +244,6 @@ function inside(x, y, poly) {
   return b;
 }
 const keyAt = p => { for (const k of L.keys.filter(k => k.black).concat(L.keys.filter(k => !k.black))) if (inside(p.x, p.y, k.polygon)) return k.index; return null; };
-function nearestSplit(x) { let index = 0, d = Infinity; C.get("split").boundaries.forEach((v, i) => { if (Math.abs(x - v) < d) { d = Math.abs(x - v); index = i; } }); return index; }
 
 const pointers = new Map();
 svg.addEventListener("pointerdown", e => {
@@ -219,7 +263,6 @@ svg.addEventListener("pointerdown", e => {
     guiSet(id, project(p, c) + offset);
   }
   if (c.type === "rotary") pointers.set(e.pointerId, { type: "rotary", c, lastY: e.clientY });
-  if (c.type === "split") { pointers.set(e.pointerId, { type: "split", c }); guiSet(id, nearestSplit(p.x)); }
 });
 svg.addEventListener("pointermove", e => {
   const d = pointers.get(e.pointerId);
@@ -230,7 +273,6 @@ svg.addEventListener("pointermove", e => {
   }
   if (d.type === "slider") guiSet(d.c.id, project(point(e), d.c) + d.offset);
   if (d.type === "rotary") { guiSet(d.c.id, M.values[d.c.id] + (d.lastY - e.clientY) / (e.shiftKey ? 1400 : 140)); d.lastY = e.clientY; }
-  if (d.type === "split") guiSet("split", nearestSplit(point(e).x));
   if (d.type === "note") {
     const next = keyAt(point(e));
     if (next !== d.index) { if (d.index !== null) play(d.index, false, d.source); d.index = next; if (next !== null) play(next, true, d.source); }
@@ -256,7 +298,7 @@ svg.addEventListener("wheel", e => {
   const c = C.get(e.target.dataset.control);
   if (!c || c.type === "toggle") return;
   e.preventDefault();
-  const step = c.type === "split" ? 1 : e.shiftKey ? .001 : .01;
+  const step = e.shiftKey ? .001 : .01;
   beginGesture(PARAM_OF[c.id]); guiSet(c.id, M.values[c.id] + (e.deltaY < 0 ? step : -step)); endGesture();
 }, { passive: false });
 svg.addEventListener("pointerleave", () => { if (!pointers.size) showReadout(null); });
@@ -316,7 +358,12 @@ function attachBarItem(el, item) {
   el.addEventListener("pointerenter", () => showReadout(id));
   el.addEventListener("pointerleave", () => { if (!drag) showReadout(null); });
   if (item.kind === "switch" || item.kind === "choice") {
-    el.addEventListener("click", () => { beginGesture(id); setParam(id, (P.get(id)?.value ?? 0) > 0.5 ? 0 : 1); endGesture(); showReadout(id); });
+    // Switch: on/off. Choice: the next entry, wrapping around.
+    el.addEventListener("click", () => {
+      const p = P.get(id), steps = Math.max(p?.steps ?? 2, 2), v = p?.value ?? 0;
+      const next = item.kind === "switch" ? (v > 0.5 ? 0 : 1) : ((Math.round(v * (steps - 1)) + 1) % steps) / (steps - 1);
+      beginGesture(id); setParam(id, next); endGesture(); showReadout(id);
+    });
     return;
   }
   el.addEventListener("pointerdown", e => {
@@ -370,6 +417,7 @@ function reflect(id) {
   if (!P.has(id)) return;
   reflectInstrument(id);
   reflectBar(id);
+  if (id === "octave" && P.has("split_key")) reflectBar("split_key"); // the split's note name moves
   if (readoutId === id || (readoutId === null && id === "mode")) showReadout(readoutId);
 }
 
@@ -394,7 +442,7 @@ function previewParams() {
     list.push({ id: pid, name: c.label, value: c.type === "split" ? c.default / NUM_KEYS : c.default, default: c.type === "split" ? c.default / NUM_KEYS : c.default, steps: c.type === "split" ? NUM_KEYS + 1 : 0 });
   }
   list.push({ id: "mode", name: "Mode", value: 0, default: 0, steps: NUM_MODES });
-  const extra = { master_volume: [.91, 0], octave: [.5, 5], stereo: [0, 2], noise: [.5, 0], hum: [.5, 0], mains: [0, 2], drift: [.5, 0], tolerance: [0, 0], unit: [0, 999], gate: [0, 2], gate_threshold: [.5, 0], gate_range: [.33, 0], gate_release: [.5, 0] };
+  const extra = { master_volume: [.82, 0], octave: [.5, 5], stereo_mode: [0, 3], noise: [.5, 0], hum: [.5, 0], mains: [0, 2], drift: [.5, 0], tolerance: [0, 0], unit: [0, 999], gate: [0, 2], gate_threshold: [.5, 0], gate_range: [.33, 0], gate_release: [.5, 0] };
   for (const [id, [v, steps]] of Object.entries(extra)) list.push({ id, value: v, default: v, steps });
   return list;
 }

@@ -8,15 +8,19 @@ LoganRunsProcessor::LoganRunsProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "LoganRuns", logan::param::createLayout())
 {
+    auto p2 = engine2.getParams();
+    p2.take = 1;
+    engine2.setParams (p2);
 }
 
 void LoganRunsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    engine.prepare (sampleRate, samplesPerBlock);
-    monoScratch.assign ((size_t) std::max (samplesPerBlock, 1), 0.0f);
     outputGain.reset (sampleRate, 0.02);
     updateEngineParams();
-    engine.settle();
+    engine.prepare (sampleRate, samplesPerBlock);
+    engine2.prepare (sampleRate, samplesPerBlock);
+    scratchA.assign ((size_t) std::max (samplesPerBlock, 1), 0.0f);
+    scratchB.assign ((size_t) std::max (samplesPerBlock, 1), 0.0f);
     outputGain.setCurrentAndTargetValue (outputGain.getTargetValue());
 }
 
@@ -61,7 +65,8 @@ void LoganRunsProcessor::updateEngineParams()
     p.bassLevel = *state.getRawParameterValue (logan::param::bassBass) / 10.0;
     p.percLevel = *state.getRawParameterValue (logan::param::bassPerc) / 10.0;
     p.mode = static_cast<logan::Mode> (static_cast<int> (*state.getRawParameterValue (logan::param::mode)));
-    p.stereo = *state.getRawParameterValue (logan::param::stereo) > 0.5f;
+    const int stereoMode = juce::roundToInt (state.getRawParameterValue (logan::param::stereoMode)->load());
+    p.stereo = stereoMode == 1;
     p.noiseAmount = *state.getRawParameterValue (logan::param::noise) / 100.0;
     p.humAmount = *state.getRawParameterValue (logan::param::hum) / 100.0;
     p.mainsHz = *state.getRawParameterValue (logan::param::mains) > 0.5f ? 60.0 : 50.0;
@@ -73,18 +78,37 @@ void LoganRunsProcessor::updateEngineParams()
     p.gateRangeDb = *state.getRawParameterValue (logan::param::gateRange);
     p.gateRelease = *state.getRawParameterValue (logan::param::gateRelease);
     engine.setParams (p);
+
+    // Dual: a second take of the same unit on the right channel. When it comes in, it starts from silence
+    // with the keys that are already held.
+    auto p2 = p;
+    p2.stereo = false;
+    p2.take = 1;
+    engine2.setParams (p2);
+    const bool wasDual = dual;
+    dual = stereoMode == 2;
+    if (dual && ! wasDual)
+    {
+        engine2.reset();
+        for (int k = 0; k < logan::kNumKeys; ++k)
+            if (engine.isKeyDown (k))
+                engine2.noteOn (p.lowestNote + k);
+    }
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (
         state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));
 }
 
 void LoganRunsProcessor::handleMidi (const juce::MidiMessage& m)
 {
-    if (m.isNoteOn())
-        engine.noteOn (m.getNoteNumber());
-    else if (m.isNoteOff())
-        engine.noteOff (m.getNoteNumber());
-    else if (m.isAllNotesOff() || m.isAllSoundOff())
-        engine.allNotesOff();
+    for (auto* e : { &engine, &engine2 })
+    {
+        if (m.isNoteOn())
+            e->noteOn (m.getNoteNumber());
+        else if (m.isNoteOff())
+            e->noteOff (m.getNoteNumber());
+        else if (m.isAllNotesOff() || m.isAllSoundOff())
+            e->allNotesOff();
+    }
 }
 
 void LoganRunsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -102,11 +126,20 @@ void LoganRunsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     {
         while (len > 0)
         {
-            const int n = right != nullptr ? len : std::min (len, (int) monoScratch.size());
-            engine.process (left + start, right != nullptr ? right + start : monoScratch.data(), n);
+            const int n = std::min (len, (int) scratchA.size());
+            float* l = left + start;
+            float* r = right != nullptr ? right + start : scratchA.data();
+            if (dual)
+            {
+                engine.process (l, scratchA.data(), n);              // take 1 (mono) -> left
+                engine2.process (scratchB.data(), scratchA.data(), n); // take 2 (mono) -> right
+                std::copy_n (scratchB.data(), n, r);
+            }
+            else
+                engine.process (l, r, n);
             if (right == nullptr)
                 for (int i = 0; i < n; ++i)
-                    left[start + i] = 0.5f * (left[start + i] + monoScratch[(size_t) i]);
+                    l[i] = 0.5f * (l[i] + scratchA[(size_t) i]);
             start += n;
             len -= n;
         }

@@ -24,6 +24,14 @@ body {
 #instrument .split-hit { cursor: ew-resize; }
 #instrument .key-hit { cursor: default; }
 
+/* Panel lettering (Helvetica-like, as printed on the instrument) */
+#instrument .lettering text { font-family: Arial, "Liberation Sans", "Helvetica Neue", Helvetica, sans-serif; pointer-events: none; }
+#instrument .lt-panel { fill: #ecebe5; font-weight: 700; }
+#instrument .lt-plate-head { fill: #2c2c2c; font-weight: 700; }
+#instrument .lt-plate { fill: #3a3a3a; font-weight: 700; font-style: italic; }
+#instrument .ln-panel { stroke: #dcdbd4; stroke-width: 2; }
+#instrument .ln-plate { stroke: #555; stroke-width: 1.3; }
+
 #bar {
   display: flex;
   align-items: stretch;

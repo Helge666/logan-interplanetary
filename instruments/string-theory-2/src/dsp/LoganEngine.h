@@ -115,6 +115,8 @@ struct EngineParams
     double driftAmount = 1.0;  // master oscillator wander
     double tolerance = 0.0;    // 0 = nominal components, 1 = typical spread of a real unit
     uint32_t unitSeed = 1;     // which "unit" (tolerance pattern)
+    uint32_t take = 0;         // independent performance on the same unit: noise, drift, hum and LFO phases
+                               // (dual stereo = two takes hard left/right). Takes effect in prepare().
 
     // Optional noise gate (off like the hardware; many players used one).
     bool gate = false;
@@ -153,13 +155,16 @@ public:
         rampCoeff = 1.0 - std::exp (-1.0 / (mode::kRampSeconds * sampleRate));
         drawbarCoeff = 1.0 - std::exp (-(double) kDrawbarInterval / (mode::kRampSeconds * sampleRate));
         controlCoeff = 1.0 - std::exp (-(double) kControlInterval / (mode::kRampSeconds * sampleRate));
+        ensemble.setTake (params.take);
         ensemble.prepare (sampleRate);
         bassPerc.prepare (sampleRate);
-        outNoise.prepare (sampleRate, chr::kOutputNoisePsd, 0x5EED);
-        mixNoise.prepare (sampleRate, chr::kMixerNoisePsd, 0xC0FFEE);
+        const uint64_t takeMix = (uint64_t) params.take * 0x9E3779B97F4A7C15ull;
+        outNoise.prepare (sampleRate, chr::kOutputNoisePsd, 0x5EED ^ takeMix);
+        mixNoise.prepare (sampleRate, chr::kMixerNoisePsd, 0xC0FFEE ^ takeMix);
         hum.prepare (sampleRate, params.mainsHz);
-        drift.prepare (sampleRate / kControlInterval, 0xD71F7 + params.unitSeed);
-        levelWander.prepare (sampleRate / kControlInterval, 0x1E7E1 + params.unitSeed, chr::kLevelWanderDb, chr::kLevelWanderHz);
+        hum.setPhase (2.399963229728653 * params.take);
+        drift.prepare (sampleRate / kControlInterval, (0xD71F7 + params.unitSeed) ^ takeMix);
+        levelWander.prepare (sampleRate / kControlInterval, (0x1E7E1 + params.unitSeed) ^ takeMix, chr::kLevelWanderDb, chr::kLevelWanderHz);
         for (auto& o : outputStage)
             o.prepare (sampleRate);
         for (auto& j : outputJack)

@@ -23,7 +23,7 @@ inline constexpr std::array<const char*, 2> sustain { "treble_sustain", "bass_su
 inline constexpr const char* bassBass = "bass_bass";
 inline constexpr const char* bassPerc = "bass_perc";
 inline constexpr const char* mode = "mode"; // choice: O, ACC, SOLO, ORCH, ORGAN
-inline constexpr const char* stereo = "stereo";
+inline constexpr const char* stereoMode = "stereo_mode"; // choice: Mono, Wide (lines spread), Dual (two units L/R)
 
 // Character of the unit (100 % = levels measured on a real unit).
 inline constexpr const char* noise = "noise";

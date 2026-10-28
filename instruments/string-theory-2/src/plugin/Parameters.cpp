@@ -11,7 +11,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { masterVolume, 1 }, "Volume",
-        NormalisableRange<float> { -60.0f, 6.0f, 0.1f }, 0.0f,
+        NormalisableRange<float> { -60.0f, 6.0f, 0.1f }, -6.0f,
         AudioParameterFloatAttributes().withLabel ("dB")));
 
     // Lowest key = C(octave + 1) in MIDI terms; 1 -> C2 (MIDI 36), the default.
@@ -30,7 +30,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     // IMPED. screw: 50K series rheostat at the output; lowers level and softens the top a little.
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { impedance, 1 }, "Imped.",
-        NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 0.0f,
+        NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 15.0f,
         AudioParameterFloatAttributes().withLabel ("%")));
 
     // Drawbars 0..10 (like the panel scale). Defaults: a classic treble/bass string mix.
@@ -59,14 +59,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         ParameterID { bassPerc, 1 }, "Perc", NormalisableRange<float> { 0.0f, 10.0f, 0.01f }, 0.0f));
     layout.add (std::make_unique<AudioParameterChoice> (
         ParameterID { mode, 1 }, "Mode", StringArray { "O", "ACC.", "SOLO", "ORCH.", "ORGAN" }, 0));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { stereo, 1 }, "Stereo Ensemble", false));
+    // Mono like the original; Wide spreads the three BBD lines; Dual runs two takes of the same unit hard
+    // left/right (double tracking, twice the CPU).
+    layout.add (std::make_unique<AudioParameterChoice> (
+        ParameterID { stereoMode, 1 }, "Stereo", StringArray { "Mono", "Wide", "Dual" }, 0));
 
     const auto percent = AudioParameterFloatAttributes().withLabel ("%");
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { noise, 1 }, "Noise", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { noise, 1 }, "Noise", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 45.0f, percent));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { hum, 1 }, "Hum", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { mains, 1 }, "Mains", StringArray { "50 Hz", "60 Hz" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { drift, 1 }, "Drift", NormalisableRange<float> { 0.0f, 200.0f, 1.0f }, 100.0f, percent));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { tolerance, 1 }, "Tolerance", NormalisableRange<float> { 0.0f, 100.0f, 1.0f }, 0.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { tolerance, 1 }, "Tolerance", NormalisableRange<float> { 0.0f, 100.0f, 1.0f }, 25.0f, percent));
     layout.add (std::make_unique<AudioParameterInt> (ParameterID { unitSeed, 1 }, "Unit", 1, 999, 1));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { gate, 1 }, "Gate", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { gateThreshold, 1 }, "Gate Threshold",

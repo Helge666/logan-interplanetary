@@ -98,7 +98,7 @@ public:
         for (size_t i = 0; i < lines.size(); ++i)
         {
             lines[i].prepare (sr);
-            noise[i].prepare (sr, chr::kBbdNoisePsd, 0xB0B0 + 7919 * i);
+            noise[i].prepare (sr, chr::kBbdNoisePsd, (0xB0B0 + 7919 * i) ^ takeMix());
         }
         for (auto& f : noiseLp)
         {
@@ -124,8 +124,13 @@ public:
     {
         for (auto& l : lines)
             l.reset();
-        phSlow = phFast = 0.0;
+        // A different take starts the free-running LFOs at other phases.
+        phSlow = 2.0 * kPi * std::fmod (0.6180339887498949 * take, 1.0);
+        phFast = 2.0 * kPi * std::fmod (0.4142135623730951 * take, 1.0);
     }
+
+    // Take: an independent performance on the same unit (other noise and LFO phases). Before prepare().
+    void setTake (uint32_t t) { take = t; }
 
     // Centre-delay spread between the lines (seconds): line 0 -spread, line 1 0, line 2 +spread.
     // Models the clock tolerances of the three BBD clock oscillators.
@@ -158,6 +163,8 @@ private:
     std::array<BbdLine, kLines> lines;
     double phSlow = 0.0, phFast = 0.0, dSlow = 0.0, dFast = 0.0;
     double spread = 0.0;
+    uint32_t take = 0;
+    uint64_t takeMix() const { return (uint64_t) take * 0x9E3779B97F4A7C15ull; }
     double lfoRateFactor = 1.0, depthFactor = 1.0, noiseAmount = 0.0;
     std::array<WhiteNoise, kLines> noise;
     std::array<MatchedOnePole, kLines> noiseLp;

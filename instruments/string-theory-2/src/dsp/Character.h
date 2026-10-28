@@ -74,6 +74,8 @@ public:
         inc = 2.0 * kPi * mainsHz / sampleRate;
     }
 
+    void setPhase (double radians) { phase = std::fmod (radians, 2.0 * kPi); }
+
     double next()
     {
         double y = 0.0;
