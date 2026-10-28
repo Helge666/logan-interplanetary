@@ -24,3 +24,6 @@ analysis/*.npy
 /reverse_engineering/schematic.osm
 /reverse_engineering/code_blocks/*.bin
 *.log
+
+# Affinity lock files (open documents)
+*~lock~
