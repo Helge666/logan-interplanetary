@@ -9,7 +9,8 @@ the generic test editor.
 |---|---|
 | `index.html`, `plugin.css`, `plugin.js` | Plugin page: the instrument plus the bar of extra features |
 | `gui/layout.js`, `gui/state.js`, `gui/assets/` | From Helge's GUI 02 (`Logan_GUI_02/`, not in Git), unchanged: coordinates, the parameter model and the graphics. The demo-only files (`assets/masters/`, the original photo) are left out. |
-| `gui/assets/instrument-plain.png` | GUI 02's background without the printed control labels, made by `tools/ui/retouch_labels.py` (Pillow, NumPy, SciPy). The labels are drawn as vector text by `plugin.js`, so they stay sharp at every size; the logos are still part of the photo. |
+| `gui/assets/instrument-plain.png` | GUI 02's background without the printed control labels, made by `tools/ui/retouch_labels.py` (Pillow, NumPy, SciPy). The labels are drawn as vector text by `plugin.js`, so they stay sharp at every size; the original logos are retouched out as well. |
+| `gui/assets/logo-*.png` | Helge's logos ("LOGAN Interplanetary", "STRONG MELODY II"), ink only at 4x resolution, from `graphics/logo_layer*.png` by `tools/ui/extract_logo.py` (it prints the rectangle for `plugin.js`). |
 
 ## Page layout
 
