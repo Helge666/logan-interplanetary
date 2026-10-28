@@ -20,7 +20,9 @@ juce_add_plugin(LoganRuns
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD TRUE
     VST3_COPY_DIR "${LOGAN_VST3_COPY_DIR}"
-    VST3_CATEGORIES Instrument Synth)
+    VST3_CATEGORIES Instrument Synth
+    NEEDS_WEBVIEW2 ${LOGAN_WEB_UI}
+    NEEDS_WEB_BROWSER ${LOGAN_WEB_UI})
 
 target_sources(LoganRuns PRIVATE
     PluginProcessor.cpp
@@ -28,8 +30,22 @@ target_sources(LoganRuns PRIVATE
     Parameters.cpp
     Presets.cpp)
 
+if(LOGAN_WEB_UI)
+    # The web GUI (ui/) and JUCE's JavaScript bridge, embedded and served by file name.
+    file(GLOB_RECURSE LOGAN_UI_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/ui/*")
+    juce_add_binary_data(LoganUiData NAMESPACE LoganUi HEADER_NAME LoganUiData.h SOURCES
+        ${LOGAN_UI_FILES}
+        "${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/index.js"
+        "${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/check_native_interop.js")
+    target_link_libraries(LoganRuns PRIVATE LoganUiData)
+    if(WIN32)
+        target_compile_definitions(LoganRuns PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+    endif()
+endif()
+
 target_compile_definitions(LoganRuns PUBLIC
-    JUCE_WEB_BROWSER=0          # enabled later for the HTML/JS GUI
+    JUCE_WEB_BROWSER=$<BOOL:${LOGAN_WEB_UI}>
+    LOGAN_WEB_UI=$<BOOL:${LOGAN_WEB_UI}>
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 

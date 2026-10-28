@@ -1,0 +1,118 @@
+/* Everything scales with the window width: 1rem = 1 % of the width. */
+:root {
+  --bar-bg-top: #1e2021;
+  --bar-bg-bottom: #131415;
+  --bar-line: #2d3031;
+  --text: #cbc6ba;
+  --text-dim: #8a877f;
+  --accent: #efbc65;
+  --knob-face: #2a2d2f;
+  --knob-track: #3a3e40;
+}
+html { font-size: calc(100vw / 100); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0a0a; }
+body {
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#instrument svg { display: block; width: 100vw; height: auto; touch-action: none; }
+#instrument .control { fill: transparent; stroke: none; cursor: pointer; outline: none; }
+#instrument .slider-hit { cursor: grab; }
+#instrument .split-hit { cursor: ew-resize; }
+#instrument .key-hit { cursor: default; }
+
+#bar {
+  display: flex;
+  align-items: stretch;
+  height: 4.8rem;
+  background: linear-gradient(var(--bar-bg-top), var(--bar-bg-bottom));
+  border-top: 1px solid var(--bar-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.readout {
+  width: 13rem;
+  padding: .7rem 1.2rem;
+  border-right: 1px solid var(--bar-line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .25rem;
+}
+.readout-name { font-size: .78rem; letter-spacing: .08rem; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.readout-value { font-size: 1.15rem; color: var(--accent); font-variant-numeric: tabular-nums; min-height: 1.4rem; white-space: nowrap; }
+
+.sections { flex: 1; display: flex; justify-content: center; }
+.section {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: .9rem;
+  padding: 0 1.1rem .55rem;
+  border-right: 1px solid var(--bar-line);
+}
+.section:first-child { border-left: 1px solid var(--bar-line); }
+.section-title {
+  position: absolute;
+  top: .45rem;
+  left: 1.1rem;
+  font-size: .56rem;
+  letter-spacing: .14rem;
+  color: var(--text-dim);
+}
+
+.item { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 3.6rem; cursor: ns-resize; }
+.item.kind-switch, .item.kind-choice { cursor: pointer; }
+.item-label { font-size: .6rem; letter-spacing: .05rem; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+.item:hover .item-label, .item.active .item-label { color: var(--text); }
+
+.knob { width: 2.3rem; height: 2.3rem; display: block; }
+.knob .track { fill: none; stroke: var(--knob-track); stroke-width: 3; stroke-linecap: round; }
+.knob .value { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.knob .face { fill: var(--knob-face); stroke: #0c0d0e; stroke-width: 1; }
+.knob .pointer { stroke: #e9e4d8; stroke-width: 2; stroke-linecap: round; }
+
+.stepper {
+  height: 2.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .95rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.stepper .value { min-width: 2.4rem; text-align: center; padding: .15rem .3rem; border-radius: .25rem; background: #0f1011; border: 1px solid var(--bar-line); }
+
+.toggle { height: 2.3rem; display: flex; align-items: center; justify-content: center; }
+.toggle .pill {
+  width: 2.4rem; height: 1.2rem;
+  border-radius: .6rem;
+  background: #0f1011;
+  border: 1px solid var(--bar-line);
+  position: relative;
+}
+.toggle .pill::after {
+  content: "";
+  position: absolute; top: .15rem; left: .15rem;
+  width: .9rem; height: .9rem;
+  border-radius: 50%;
+  background: #5a5e60;
+  transition: transform .12s ease, background .12s ease;
+}
+.item.on .toggle .pill::after { transform: translateX(1.2rem); background: var(--accent); box-shadow: 0 0 .5rem rgba(239, 188, 101, .55); }
+.choice-text { font-size: .85rem; color: var(--text); }
+
+.brand {
+  width: 9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  font-size: .95rem;
+  letter-spacing: .3rem;
+  color: var(--text);
+  border-left: 1px solid var(--bar-line);
+}
+.brand span { color: var(--accent); }

@@ -1,6 +1,7 @@
 # Build output
 /build/
 /deploy/
+/Logan_GUI_*/
 /.claude/
 /out/
 /.vs/

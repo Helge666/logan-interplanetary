@@ -9,6 +9,7 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 option(LOGAN_BUILD_PLUGIN "Build the JUCE plugin (VST3 + Standalone)" ON)
 option(LOGAN_BUILD_TESTS "Build the DSP unit tests" ON)
 option(LOGAN_BUILD_TOOLS "Build the offline renderer" ON)
+option(LOGAN_WEB_UI "Plugin GUI in a web view (ui/); off = generic test editor" ON)
 
 include(cmake/Dependencies.cmake)
 

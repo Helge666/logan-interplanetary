@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logan Runs</title>
+<link rel="stylesheet" href="plugin.css">
+</head>
+<body>
+<!-- Plugin page: the instrument (layout and graphics from GUI 02, ui/gui/) and below it a narrow bar with
+     the features the original does not have. Talks to the plugin through JUCE's native integration;
+     opened in a normal browser it runs as a silent preview. -->
+<div id="instrument"></div>
+<div id="bar">
+  <div class="readout"><div class="readout-name" id="readout-name">Logan Runs</div><div class="readout-value" id="readout-value"></div></div>
+  <div class="sections" id="sections"></div>
+  <div class="brand">LOGAN<span>RUNS</span></div>
+</div>
+<script src="gui/layout.js"></script>
+<script src="gui/state.js"></script>
+<script type="module" src="plugin.js"></script>
+</body>
+</html>

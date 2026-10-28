@@ -151,6 +151,7 @@ Damit deine Vintage-GUI ohne Umbau des Kerns andockt:
   1. **Web-GUI (HTML/CSS/JS):** JUCE 8 `WebBrowserComponent` mit nativer Bridge (`setParameter`, `onParameterChanged`, `onStatus`). Deine Demo lässt sich fast unverändert übernehmen.
   2. **Bitmap/Vektor-GUI:** JUCE-Components mit Filmstrip-Knobs und -Schiebern. Deine Grafiken (z. B. aus `graphics/`) werden zu Sprites.
 - **Bis deine GUI fertig ist:** eine schlichte generische Oberfläche zum Testen.
+- **Umgesetzt (M5, 2026-10-28):** Variante 1, eigene Bridge statt `parameters.json`; Details in `ui/README.md`.
 
 ## 7 Projektstruktur
 

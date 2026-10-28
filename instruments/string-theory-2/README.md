@@ -60,5 +60,7 @@ Close the plugin in the DAW before building, otherwise Windows keeps the DLL loc
 
 ## Repository contents
 
+- `ui/`: the plugin GUI (web page in a WebView), see `ui/README.md`
+
 Third-party reference material (recordings, service schematic PDF, the old plugin DLL and data
 extracted from it) is kept locally only and excluded from Git, see `.gitignore`.
