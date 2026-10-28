@@ -27,3 +27,7 @@ analysis/*.npy
 
 # Affinity lock files (open documents)
 *~lock~
+
+# Large graphics sources: kept locally only (see graphics/, ui/README.md)
+/graphics/*_velvet_background.png
+/graphics/Interplanetary_Fitting.afphoto
