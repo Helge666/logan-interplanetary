@@ -92,6 +92,6 @@ the ORCH mix with violin at 6 (B), then A with a 0.15 ms line spread (C).
 - ORCH: register preset only approximated (3.3 dB); the envelope part of the preset is unknown.
 - ORGAN: low partials modulate a little less than on Kebu's unit.
 - Bass: brightness above h9; level balance bass/perc vs. strings not calibrated (relative levels unknown).
-- Delay interpolation: higher-order or oversampled interpolation would remove the remaining ~1 dB
-  sample-rate difference at 6 kHz.
+- ~~Delay interpolation~~: resolved in M3. The ~1 dB sample-rate difference at 6 kHz came from the bilinear
+  warping of the BBD filters, not from the interpolation (`analysis/M3_POLISH.md`).
 - Not yet modelled: BBD noise, clock feedthrough and compression (M4).

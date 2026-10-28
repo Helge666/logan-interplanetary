@@ -20,6 +20,7 @@
 #include "OutputStage.h"
 #include "Ensemble.h"
 #include "KeyerWave.h"
+#include "Matched.h"
 #include "Register.h"
 #include "ToneGenerator.h"
 
@@ -81,7 +82,7 @@ inline constexpr double kSoloGain = 0.75;
 inline constexpr double kSoloShelfHz = 250.0; // SOLO network: low shelf
 inline constexpr double kSoloShelfDb = -4.0;
 inline constexpr double kBassGain = 0.6, kPercGain = 0.8; // bass/perc volts at full drawbar
-inline constexpr double kRampSeconds = 0.015; // click-free mode switching
+inline constexpr double kRampSeconds = 0.015; // click-free mode switching and control smoothing
 } // namespace mode
 
 struct EngineParams
@@ -144,11 +145,12 @@ public:
         for (auto& sec : registers)
             for (auto& r : sec)
                 r.prepare (sampleRate);
-        summerG = std::tan (kPi * summerCutoff() / sampleRate);
-        modeNetG = std::tan (kPi / (2.0 * kPi * hw::kModeNetR * hw::kModeNetC) / sampleRate);
+        summerLp.setup (sampleRate, summerCutoff());
+        modeNetLp.setup (sampleRate, 1.0 / (2.0 * kPi * hw::kModeNetR * hw::kModeNetC));
         dcG = std::tan (kPi * kDcBlockHz / sampleRate);
         soloShelfG = std::tan (kPi * mode::kSoloShelfHz / sampleRate);
         rampCoeff = 1.0 - std::exp (-1.0 / (mode::kRampSeconds * sampleRate));
+        drawbarCoeff = 1.0 - std::exp (-(double) kDrawbarInterval / (mode::kRampSeconds * sampleRate));
         ensemble.prepare (sampleRate);
         bassPerc.prepare (sampleRate);
         outNoise.prepare (sampleRate, chr::kOutputNoisePsd, 0x5EED);
@@ -172,9 +174,29 @@ public:
         for (auto& sec : registers)
             for (auto& r : sec)
                 r.reset();
-        summerZ = modeNetZ = dcZ = dcZR = soloShelfZ = 0.0;
+        summerLp.reset();
+        modeNetLp.reset();
+        dcZ = dcZR = soloShelfZ = 0.0;
         ensemble.reset();
         bassPerc.reset();
+        settle();
+    }
+
+    // Jumps all smoothed controls (drawbars, levels, mode routing) to their targets. Call after a
+    // preset load or at startup; normal parameter changes glide (mode::kRampSeconds).
+    void settle()
+    {
+        for (int sec = 0; sec < kNumSections; ++sec)
+            for (int f = 0; f < kNumFootages; ++f)
+            {
+                drawbarNow[(size_t) sec][(size_t) f] = drawbarTarget (sec, f);
+                registers[(size_t) sec][(size_t) f].setLevel (drawbarNow[(size_t) sec][(size_t) f]);
+            }
+        drawbarsMoving = false;
+        bassNow = bassTarget;
+        percNow = percTarget;
+        noiseNow = params.noiseAmount;
+        humNow = params.humAmount;
         routing = target();
     }
 
@@ -201,13 +223,12 @@ public:
             allNotesOff();
             updateCellMap();
         }
-        const bool orch = params.mode == Mode::ORCH;
         for (int sec = 0; sec < kNumSections; ++sec)
             for (int f = 0; f < kNumFootages; ++f)
-                registers[(size_t) sec][(size_t) f].setLevel (orch ? mode::kOrchDrawbars[(size_t) sec][(size_t) f]
-                                                                   : params.drawbar[(size_t) sec][(size_t) f]);
-        bassGain = mode::kBassGain * Register::taper (params.bassLevel);
-        percGain = mode::kPercGain * Register::taper (params.percLevel);
+                if (std::fabs (drawbarTarget (sec, f) - drawbarNow[(size_t) sec][(size_t) f]) > 0.0)
+                    drawbarsMoving = true;
+        bassTarget = mode::kBassGain * Register::taper (params.bassLevel);
+        percTarget = mode::kPercGain * Register::taper (params.percLevel);
         applyCharacter();
         updateEnvelopeCoefficients();
     }
@@ -263,6 +284,18 @@ public:
 
         for (int n = 0; n < numSamples; ++n)
         {
+            // Drawbars glide towards their targets; the register networks are re-solved every
+            // kDrawbarInterval samples while they move (zipper-free automation).
+            if (drawbarsMoving && ++drawbarCounter >= kDrawbarInterval)
+            {
+                drawbarCounter = 0;
+                glideDrawbars();
+            }
+            glide (bassNow, bassTarget, rampCoeff);
+            glide (percNow, percTarget, rampCoeff);
+            glide (noiseNow, params.noiseAmount, rampCoeff);
+            glide (humNow, params.humAmount, rampCoeff);
+
             std::array<std::array<double, kNumFootages>, kNumSections> bus {};
             if (anyActive)
             {
@@ -308,16 +341,14 @@ public:
                     supplyGain = 1.0;
             }
 
-            // LM3900 summer: v = I * 560K, first-order low-pass (TPT).
-            const double x = summerIn * hw::kSummerR * supplyGain;
-            const double vLp = (summerG * x + summerZ) / (1.0 + summerG);
-            summerZ = 2.0 * vLp - summerZ;
+            // LM3900 summer: v = I * 560K, first-order low-pass.
+            const double vLp = summerLp.process (summerIn * hw::kSummerR * supplyGain);
             // Bass section (Mod. 118) enters the summers like the registers.
             double bassOut = 0.0, percOut = 0.0;
             bassPerc.process (bassKey, bassKey >= 0 ? tone.phase (bassNote, bassStage + 1) : 0.0,
                               bassKey >= 0 ? tone.increment (bassNote, bassStage + 1) : 0.0, bassOut, percOut);
-            const double vSum = vLp + bassGain * bassOut + percGain * percOut
-                                + (params.noiseAmount > 0.0 ? params.noiseAmount * mixNoise.next() : 0.0);
+            const double vSum = vLp + bassNow * bassOut + percNow * percOut
+                                + (noiseNow > 0.0 ? noiseNow * mixNoise.next() : 0.0);
 
             // Smoothed mode routing.
             routing.dry += (goal.dry - routing.dry) * rampCoeff;
@@ -326,9 +357,8 @@ public:
             routing.slowDepth += (goal.slowDepth - routing.slowDepth) * rampCoeff;
             routing.fastDepth += (goal.fastDepth - routing.fastDepth) * rampCoeff;
 
-            // ACC / dry path: mode network RC low-pass (TPT).
-            const double vMode = (modeNetG * vSum + modeNetZ) / (1.0 + modeNetG);
-            modeNetZ = 2.0 * vMode - modeNetZ;
+            // ACC / dry path: mode network RC low-pass.
+            const double vMode = modeNetLp.process (vSum);
 
             // Ensemble lines (run continuously so a mode switch never starts from silence).
             std::array<double, Ensemble::kLines> line {};
@@ -360,8 +390,8 @@ public:
             dcZR = 2.0 * hr - dcZR;
 
             // Output amplifier: noise floor and mains hum enter here, then the saturating stage.
-            const double floorV = (params.noiseAmount > 0.0 ? params.noiseAmount * outNoise.next() : 0.0)
-                                 + (params.humAmount > 0.0 ? params.humAmount * hum.next() : 0.0);
+            const double floorV = (noiseNow > 0.0 ? noiseNow * outNoise.next() : 0.0)
+                                 + (humNow > 0.0 ? humNow * hum.next() : 0.0);
             double ol = outputStage[0].process (l - hl + floorV);
             double orr = outputStage[1].process (r - hr + floorV);
             if (params.gate)
@@ -392,6 +422,37 @@ private:
     static double summerCutoff() { return 1.0 / (2.0 * kPi * hw::kSummerR * hw::kSummerC); }
 
     mode::Routing target() const { return mode::kRouting[(size_t) params.mode]; }
+
+    // ORCH recalls its own register mix; otherwise the drawbars.
+    double drawbarTarget (int sec, int f) const
+    {
+        return params.mode == Mode::ORCH ? mode::kOrchDrawbars[(size_t) sec][(size_t) f]
+                                         : params.drawbar[(size_t) sec][(size_t) f];
+    }
+
+    static void glide (double& value, double goal, double coeff)
+    {
+        value += (goal - value) * coeff;
+        if (std::fabs (goal - value) < 1e-9)
+            value = goal;
+    }
+
+    void glideDrawbars()
+    {
+        drawbarsMoving = false;
+        for (int sec = 0; sec < kNumSections; ++sec)
+            for (int f = 0; f < kNumFootages; ++f)
+            {
+                double& now = drawbarNow[(size_t) sec][(size_t) f];
+                const double goal = drawbarTarget (sec, f);
+                now += (goal - now) * drawbarCoeff;
+                if (std::fabs (goal - now) < 1e-4)
+                    now = goal;
+                else
+                    drawbarsMoving = true;
+                registers[(size_t) sec][(size_t) f].setLevel (now);
+            }
+    }
 
     static const hw::Ladder& ladderFor (int sec, int f)
     {
@@ -469,10 +530,16 @@ private:
     std::array<double, kNumKeys> envelope {};
     std::array<double, kNumSections> attackCoeff {}, releaseCoeff {};
     std::array<std::array<Register, kNumFootages>, kNumSections> registers;
-    double summerG = 0.0, summerZ = 0.0, modeNetG = 0.0, modeNetZ = 0.0, dcG = 0.0, dcZ = 0.0, dcZR = 0.0;
+    MatchedOnePole summerLp, modeNetLp;
+    double dcG = 0.0, dcZ = 0.0, dcZR = 0.0;
     double soloShelfG = 0.0, soloShelfZ = 0.0, rampCoeff = 1.0;
     const double soloShelfGain = std::pow (10.0, mode::kSoloShelfDb / 20.0);
-    double bassGain = 0.0, percGain = 0.0;
+    double bassTarget = 0.0, percTarget = 0.0, bassNow = 0.0, percNow = 0.0, noiseNow = 0.0, humNow = 0.0;
+    static constexpr int kDrawbarInterval = 8;
+    std::array<std::array<double, kNumFootages>, kNumSections> drawbarNow {};
+    double drawbarCoeff = 1.0;
+    int drawbarCounter = 0;
+    bool drawbarsMoving = false;
     mode::Routing routing {};
     Ensemble ensemble;
     BassPerc bassPerc;

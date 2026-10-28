@@ -2,6 +2,7 @@
 
 #include "Parameters.h"
 #include "PluginEditor.h"
+#include "Presets.h"
 
 LoganRunsProcessor::LoganRunsProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -15,7 +16,26 @@ void LoganRunsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     monoScratch.assign ((size_t) std::max (samplesPerBlock, 1), 0.0f);
     outputGain.reset (sampleRate, 0.02);
     updateEngineParams();
+    engine.settle();
     outputGain.setCurrentAndTargetValue (outputGain.getTargetValue());
+}
+
+int LoganRunsProcessor::getNumPrograms()
+{
+    return (int) logan::presets::kNames.size();
+}
+
+void LoganRunsProcessor::setCurrentProgram (int index)
+{
+    if (index < 0 || index >= getNumPrograms())
+        return;
+    currentProgram = index;
+    logan::presets::apply (state, index);
+}
+
+const juce::String LoganRunsProcessor::getProgramName (int index)
+{
+    return index >= 0 && index < getNumPrograms() ? juce::String (logan::presets::kNames[(size_t) index]) : juce::String();
 }
 
 bool LoganRunsProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -114,14 +134,20 @@ juce::AudioProcessorEditor* LoganRunsProcessor::createEditor()
 
 void LoganRunsProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = state.copyState().createXml())
+    auto tree = state.copyState();
+    tree.setProperty ("program", currentProgram, nullptr);
+    if (auto xml = tree.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
 void LoganRunsProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes); xml != nullptr && xml->hasTagName (state.state.getType()))
-        state.replaceState (juce::ValueTree::fromXml (*xml));
+    {
+        auto tree = juce::ValueTree::fromXml (*xml);
+        currentProgram = juce::jlimit (0, getNumPrograms() - 1, (int) tree.getProperty ("program", 0));
+        state.replaceState (tree);
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

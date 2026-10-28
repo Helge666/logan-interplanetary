@@ -7,10 +7,11 @@
 // so the effect is identical at every sample rate.
 //
 // Each line: anti-aliasing low-pass -> modulated fractional delay (4-point Hermite) ->
-// reconstruction low-pass.
+// reconstruction low-pass. The filters are magnitude-matched (Matched.h), so the steep roll-off above
+// 5 kHz is the same at 44.1 and 96 kHz. Hermite interpolation loses at most 0.1 dB at 6 kHz (44.1 kHz).
 
 #include "Character.h"
-#include "Svf.h"
+#include "Matched.h"
 
 #include <algorithm>
 #include <array>
@@ -42,7 +43,7 @@ public:
         aa1.setup (sr, ens::kAntiAliasHz1, ens::kAntiAliasQ1);
         aa2.setup (sr, ens::kAntiAliasHz2, ens::kAntiAliasQ2);
         recon.setup (sr, ens::kReconHz, ens::kReconQ);
-        hpG = std::tan (3.14159265358979323846 * ens::kHighPassHz / sr);
+        hpG = std::tan (3.14159265358979323846 * ens::kHighPassHz / sr); // 120 Hz: warping negligible
         reset();
     }
 
@@ -82,7 +83,7 @@ private:
     double sr = 48000.0;
     std::vector<double> buffer;
     size_t write = 0;
-    Svf aa1, aa2, recon;
+    MatchedLowpass2 aa1, aa2, recon;
     double hpG = 0.0, hpZ = 0.0;
 };
 
@@ -99,8 +100,11 @@ public:
             lines[i].prepare (sr);
             noise[i].prepare (sr, chr::kBbdNoisePsd, 0xB0B0 + 7919 * i);
         }
-        noiseG = std::tan (kPi * chr::kBbdNoiseCornerHz / sr);
-        noiseZ.fill (0.0);
+        for (auto& f : noiseLp)
+        {
+            f.setup (sr, chr::kBbdNoiseCornerHz);
+            f.reset();
+        }
         setLfoRate (lfoRateFactor);
     }
 
@@ -140,9 +144,7 @@ public:
             double n = 0.0;
             if (noiseAmount > 0.0)
             {
-                const double w = noiseAmount * noise[(size_t) i].next();
-                n = (noiseG * w + noiseZ[(size_t) i]) / (1.0 + noiseG); // first-order low-pass (TPT)
-                noiseZ[(size_t) i] = 2.0 * n - noiseZ[(size_t) i];
+                n = noiseLp[(size_t) i].process (noiseAmount * noise[(size_t) i].next());
             }
             out[(size_t) i] = lines[(size_t) i].process (x, d, n);
         }
@@ -158,7 +160,6 @@ private:
     double spread = 0.0;
     double lfoRateFactor = 1.0, depthFactor = 1.0, noiseAmount = 0.0;
     std::array<WhiteNoise, kLines> noise;
-    std::array<double, kLines> noiseZ {};
-    double noiseG = 0.0;
+    std::array<MatchedOnePole, kLines> noiseLp;
 };
 } // namespace logan

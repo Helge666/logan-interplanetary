@@ -22,8 +22,5 @@ Open points that are known and parked on purpose. Most recent first.
 
 ## Quality / engineering
 
-- **Delay interpolation:** at 44.1/48 kHz the Hermite interpolation loses about 1 dB more near 6 kHz than at
-  96 kHz. Use a higher-order or oversampled interpolation.
-- **Drawbar moves:** pot changes are applied per block. Add smoothing for zipper-free automation.
 - **CPU:** about 5.4 % of one core with everything active, still unoptimized (per-sample `exp` in the keyer
   waveform, scalar loops).

@@ -15,6 +15,8 @@ public:
     void resized() override;
 
 private:
+    LoganRunsProcessor& processor;
+    juce::ComboBox presets;
     juce::GenericAudioProcessorEditor generic;
     juce::MidiKeyboardComponent keyboard;
 

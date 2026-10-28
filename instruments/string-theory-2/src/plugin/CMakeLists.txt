@@ -16,7 +16,8 @@ juce_add_plugin(LoganRuns
 target_sources(LoganRuns PRIVATE
     PluginProcessor.cpp
     PluginEditor.cpp
-    Parameters.cpp)
+    Parameters.cpp
+    Presets.cpp)
 
 target_compile_definitions(LoganRuns PUBLIC
     JUCE_WEB_BROWSER=0          # enabled later for the HTML/JS GUI

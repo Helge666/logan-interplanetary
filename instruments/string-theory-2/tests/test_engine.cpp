@@ -174,11 +174,10 @@ TEST_CASE ("sound is independent of the sample rate")
             ref = h;
             continue;
         }
-        // Strong partials must match within 0.5 dB; weak high partials may differ by up to 1 dB
-        // (bilinear frequency warping of the first-order low-passes, largest at 44.1 kHz).
+        // Strong partials within 0.3 dB, weak high partials within 0.5 dB (magnitude-matched filters).
         for (size_t k = 0; k < h.size(); ++k)
             if (ref[k] > ref[0] - 40.0)
-                REQUIRE (h[k] == Catch::Approx (ref[k]).margin (ref[k] > ref[0] - 20.0 ? 0.5 : 1.0));
+                REQUIRE (h[k] == Catch::Approx (ref[k]).margin (ref[k] > ref[0] - 20.0 ? 0.3 : 0.5));
     }
 }
 
@@ -228,12 +227,12 @@ TEST_CASE ("ensemble (mode O) sounds the same at all sample rates")
             ref = b;
         else
         {
-            // Strong bands within 0.75 dB; weak top bands within 1.25 dB (Hermite delay interpolation
-            // loses a little more near 6 kHz at 44.1/48 kHz than at 96 kHz).
+            // Strong bands within 0.3 dB, weak top bands within 0.5 dB (magnitude-matched BBD filters;
+            // the remaining spread is the modulated delay sampling a short window).
             const double top = *std::max_element (ref.begin(), ref.end());
             for (size_t i = 0; i < b.size(); ++i)
                 if (ref[i] > top - 30.0)
-                    REQUIRE (b[i] == Catch::Approx (ref[i]).margin (ref[i] > top - 20.0 ? 0.75 : 1.25));
+                    REQUIRE (b[i] == Catch::Approx (ref[i]).margin (ref[i] > top - 20.0 ? 0.3 : 0.5));
         }
     }
 }
@@ -338,4 +337,31 @@ TEST_CASE ("noise gate attenuates the idle noise by its range")
     const auto gated = render (sr, 1.0, -1, p);
     const double diff = db (rms (open, 24000, 24000)) - db (rms (gated, 24000, 24000));
     REQUIRE (diff == Catch::Approx (20.0).margin (1.0));
+}
+
+TEST_CASE ("drawbar moves glide instead of jumping")
+{
+    const double sr = 48000.0;
+    auto p = onlyCello();
+    p.drawbar = { { { 0.0, 0.0, 0.0 }, { 0.0, 0.0, 0.0 } } };
+    logan::LoganEngine engine;
+    engine.setParams (p);
+    engine.prepare (sr, 256);
+    engine.noteOn (60); // treble key
+    const auto half = (size_t) (0.5 * sr);
+    std::vector<float> l (2 * half), r (2 * half);
+    constexpr size_t block = 250; // divides `half`
+    for (size_t pos = 0; pos < l.size(); pos += block)
+    {
+        if (pos == half)
+        {
+            p.drawbar[0][2] = 1.0; // treble cello 0 -> 10 in one step (host automation)
+            engine.setParams (p);
+        }
+        engine.process (l.data() + pos, r.data() + pos, (int) block);
+    }
+    const double steady = rms (l, half + (size_t) (0.3 * sr), (size_t) (0.15 * sr));
+    REQUIRE (steady > 1e-3);
+    REQUIRE (rms (l, half, (size_t) (0.001 * sr)) < 0.1 * steady);                     // no jump
+    REQUIRE (db (rms (l, half + (size_t) (0.1 * sr), (size_t) (0.05 * sr))) == Catch::Approx (db (steady)).margin (1.0)); // settled
 }
