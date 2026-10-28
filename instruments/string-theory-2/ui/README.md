@@ -10,6 +10,7 @@ the generic test editor.
 | `index.html`, `plugin.css`, `plugin.js` | Plugin page: the instrument plus the bar of extra features |
 | `gui/layout.js`, `gui/state.js`, `gui/assets/` | From Helge's GUI 02 (`Logan_GUI_02/`, not in Git), unchanged: coordinates, the parameter model and the graphics. The demo-only files (`assets/masters/`, the original photo) are left out. |
 | `gui/assets/instrument-plain.png` | GUI 02's background without the printed control labels, made by `tools/ui/retouch_labels.py` (Pillow, NumPy, SciPy). The labels are drawn as vector text by `plugin.js`, so they stay sharp at every size; the original logos are retouched out as well. |
+| `gui/assets/velvet-*.jpg` | Helge's velvet backdrops (`graphics/*_velvet_background.png`, 8236 x 3056, same frame as the photo document) scaled to 2560 x 950. They are mirrored around the instrument, so they are stretched to exactly the photo's rectangle and never shifted. |
 | `gui/assets/logo-*.png` | Helge's logos ("LOGAN Interplanetary", "STRONG MELODY II"), ink only at 4x resolution, from `graphics/logo_layer*.png` by `tools/ui/extract_logo.py` (it prints the rectangle for `plugin.js`). |
 
 ## Page layout
@@ -24,7 +25,9 @@ editor keeps this aspect ratio when resized). Everything scales with the width (
   play from the second C.
 - **Bar (Arturia style):** readout of the control under the mouse (idle: the active mode) | OUTPUT: volume,
   stereo (dropdown: Mono / Wide / Dual) | KEYBOARD: lowest key, split (first treble key) | CHARACTER:
-  noise, hum, mains (dropdown), drift | UNIT: tolerance, unit | GATE: on/off, threshold, range, release. Knobs and
+  noise, hum, mains (dropdown), drift | UNIT: tolerance, unit | GATE: on/off, threshold, range, release | VIEW: backdrop (Plain Black, Blue Velvet, Red Velvet; a
+  non-automatable parameter, saved with the project). Dropdowns show their value themselves and stay out of
+  the readout. Knobs and
   steppers: drag vertically, wheel, double-click.
 
 ## Bridge (ui/plugin.js ↔ src/plugin/PluginEditor.cpp)

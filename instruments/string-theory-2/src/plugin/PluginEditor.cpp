@@ -217,6 +217,7 @@ std::optional<juce::WebBrowserComponent::Resource> LoganRunsEditor::resource (co
                                 : ext == "css"  ? "text/css"
                                 : ext == "png"  ? "image/png"
                                 : ext == "svg"  ? "image/svg+xml"
+                                : ext == "jpg"  ? "image/jpeg"
                                                 : "application/octet-stream";
         const auto* bytes = reinterpret_cast<const std::byte*> (data);
         return juce::WebBrowserComponent::Resource { std::vector<std::byte> (bytes, bytes + size), mime };

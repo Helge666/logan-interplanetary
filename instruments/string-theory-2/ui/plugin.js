@@ -46,7 +46,17 @@ const BAR = [
     { id: "gate_threshold", label: "Threshold", kind: "knob" },
     { id: "gate_range", label: "Range", kind: "knob" },
     { id: "gate_release", label: "Release", kind: "knob" } ] },
+  { title: "VIEW", items: [
+    { id: "backdrop", label: "Backdrop", kind: "choice" } ] },
 ];
+
+// Backdrops under the instrument (Helge's velvets, graphics/*_velvet_background.png scaled to 2560 x 950). They are
+// mirrored around the instrument and share its frame, so they are stretched to exactly the photo's rectangle.
+const BACKDROPS = [null, "gui/assets/velvet-blue.jpg", "gui/assets/velvet-red.jpg"];
+function applyBackdrop() {
+  const p = P.get("backdrop"), index = Math.round((p?.value ?? 0) * (BACKDROPS.length - 1));
+  document.getElementById("instrument").style.backgroundImage = BACKDROPS[index] ? `url("${BACKDROPS[index]}")` : "none";
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plugin parameter state (mirror of the host's values)
@@ -360,8 +370,10 @@ function buildBar() {
 
 function attachBarItem(el, item) {
   const id = item.id;
-  el.addEventListener("pointerenter", () => showReadout(id));
-  el.addEventListener("pointerleave", () => { if (!drag) showReadout(null); });
+  if (item.kind !== "choice") { // a dropdown shows its value itself
+    el.addEventListener("pointerenter", () => showReadout(id));
+    el.addEventListener("pointerleave", () => { if (!drag) showReadout(null); });
+  }
   if (item.kind === "switch") {
     el.addEventListener("click", () => { beginGesture(id); setParam(id, (P.get(id)?.value ?? 0) > 0.5 ? 0 : 1); endGesture(); showReadout(id); });
     return;
@@ -420,7 +432,6 @@ function openMenu(el, id) {
     option.addEventListener("click", e => {
       e.stopPropagation();
       beginGesture(id); setParam(id, names.length > 1 ? i / (names.length - 1) : 0); endGesture();
-      showReadout(id);
       closeMenu();
     });
     box.append(option);
@@ -461,6 +472,7 @@ function reflect(id) {
   reflectInstrument(id);
   reflectBar(id);
   if (id === "octave" && P.has("split_key")) reflectBar("split_key"); // the split's note name moves
+  if (id === "backdrop") applyBackdrop();
   if (readoutId === id || (readoutId === null && id === "mode")) showReadout(readoutId);
 }
 
@@ -490,6 +502,7 @@ function previewParams() {
   for (const [id, [v, steps]] of Object.entries(extra)) list.push({ id, value: v, default: v, steps });
   list.find(p => p.id === "stereo_mode").choices = ["Mono", "Wide", "Dual"];
   list.find(p => p.id === "mains").choices = ["50 Hz", "60 Hz"];
+  list.push({ id: "backdrop", name: "Backdrop", value: 0, default: 0, steps: 3, choices: ["Plain Black", "Blue Velvet", "Red Velvet"] });
   return list;
 }
 

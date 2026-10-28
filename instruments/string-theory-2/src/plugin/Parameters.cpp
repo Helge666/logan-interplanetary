@@ -79,6 +79,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { gateRelease, 1 }, "Gate Release",
         NormalisableRange<float> { 0.02f, 1.0f, 0.001f, 0.5f }, 0.15f, AudioParameterFloatAttributes().withLabel ("s")));
 
+    layout.add (std::make_unique<AudioParameterChoice> (
+        ParameterID { backdrop, 1 }, "Backdrop", StringArray { "Plain Black", "Blue Velvet", "Red Velvet" }, 0,
+        AudioParameterChoiceAttributes().withAutomatable (false)));
+
     return layout;
 }
 } // namespace logan::param

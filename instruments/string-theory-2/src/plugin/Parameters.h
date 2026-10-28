@@ -37,5 +37,8 @@ inline constexpr const char* gateThreshold = "gate_threshold";
 inline constexpr const char* gateRange = "gate_range";
 inline constexpr const char* gateRelease = "gate_release";
 
+// Look of the editor (no effect on the sound, not automatable): what lies under the instrument.
+inline constexpr const char* backdrop = "backdrop"; // choice: Plain Black, Blue Velvet, Red Velvet
+
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 } // namespace logan::param
