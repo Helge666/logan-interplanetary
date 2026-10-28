@@ -152,6 +152,10 @@ const LETTERING_LINES = [ // [x0, x1, y, class]
   [1347, 1393, 287.5, "ln-panel"], [1441, 1484, 287.5, "ln-panel"], [1572, 1615, 288.5, "ln-panel"], [1667, 1710, 288.5, "ln-panel"],
   [150, 226, 383, "ln-plate"], [266, 345, 383, "ln-plate"], [397, 419, 383, "ln-plate"], [469, 489, 383, "ln-plate"],
 ];
+// "LOGAN Interplanetary" in place of the original maker's logo (Helge's artwork, ink only, 4x resolution;
+// tools/ui/extract_logo.py prints the rectangle).
+const LOGO = `<image href="gui/assets/logo-interplanetary.png" x="83.80" y="554.60" width="203.90" height="19.37" preserveAspectRatio="none"/>`;
+
 function labels() {
   let out = "";
   for (const group of LETTERING)
@@ -160,7 +164,7 @@ function labels() {
       out += `<text class="${group.cls}" x="${(x0 + x1) / 2}" y="${y}" font-size="${group.size}" text-anchor="middle"${fit}>${text}</text>`;
     }
   for (const [x0, x1, y, cls] of LETTERING_LINES) out += `<path class="${cls}" d="M${x0} ${y} H${x1}"/>`;
-  return `<g class="lettering">${out}</g>`;
+  return `<g class="lettering">${out}${LOGO}</g>`;
 }
 
 // Pressed keys: the GUI 02 down sprite plus a shading over the key top, so the press reads at any size.

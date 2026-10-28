@@ -4,7 +4,8 @@ The labels (button names, Attack/Sustain, BASS/TREBLE, register names) are redra
 ui/plugin.js, so they stay sharp at every editor size. Each label rectangle is filled with the harmonic
 (Laplace) interpolation of its border, or on the black strip row by row between its left and right border (the
 strip's top edge runs through the lettering, and its vertical profile must survive). The photo's grain is added
-back. The logos are left as they are.
+back. The "HOHNER International" logo goes as well (replaced by the LOGAN Interplanetary layer, see
+extract_logo.py); "STRING MELODY II" stays.
 
 Usage: python retouch_labels.py <GUI 02 instrument-background.png> <ui/gui/assets/instrument-plain.png>
 Needs: pillow, numpy, scipy.
@@ -28,6 +29,7 @@ RECTS = [
     ((146, 378, 350, 389), HARMONIC),    # BASS header with lines
     ((393, 378, 494, 389), HARMONIC),    # TREBLE header with lines
     ((105, 529, 490, 545), HARMONIC),    # PERC. BASS CELLO VIOLA VIOLIN CELLO VIOLA VIOLIN
+    ((84, 551, 289, 576), HARMONIC),     # HOHNER International (above the frame line at y 578)
 ]
 
 
