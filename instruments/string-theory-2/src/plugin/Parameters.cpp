@@ -27,6 +27,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         NormalisableRange<float> { -50.0f, 50.0f, 0.1f }, 0.0f,
         AudioParameterFloatAttributes().withLabel ("ct")));
 
+    // IMPED. screw: 50K series rheostat at the output; lowers level and softens the top a little.
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { impedance, 1 }, "Imped.",
+        NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 0.0f,
+        AudioParameterFloatAttributes().withLabel ("%")));
+
     // Drawbars 0..10 (like the panel scale). Defaults: a classic treble/bass string mix.
     static constexpr std::array<std::array<const char*, 3>, 2> names { { { "Treble Violin", "Treble Viola", "Treble Cello" },
                                                                           { "Bass Violin", "Bass Viola", "Bass Cello" } } };

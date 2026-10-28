@@ -11,6 +11,7 @@
 //   treble_attack treble_sustain bass_attack bass_sustain tuning(cents) split lowest(MIDI) direct volume(linear) pulse_scale tau_scale
 //   mode (0 O, 1 ACC, 2 SOLO, 3 ORCH, 4 ORGAN) bass_bass bass_perc stereo(0/1) line_spread(ms)
 //   noise hum drift tolerance (%) mains(Hz) unit gate(0/1) gate_threshold(dB) gate_range(dB) gate_release(s)
+//   impedance (%)
 
 #include <dsp/LoganEngine.h>
 
@@ -95,6 +96,7 @@ bool applySetting (logan::EngineParams& p, const std::string& name, double v)
     if (name == "gate_range") return p.gateRangeDb = v, true;
     if (name == "gate_release") return p.gateRelease = v, true;
     if (name == "tau_scale") return p.tauScale = v, true;
+    if (name == "impedance") return p.impedance = v / 100.0, true;                // %
     return false;
 }
 } // namespace

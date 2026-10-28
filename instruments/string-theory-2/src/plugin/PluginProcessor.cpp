@@ -50,6 +50,7 @@ void LoganRunsProcessor::updateEngineParams()
     p.lowestNote = 12 * (static_cast<int> (*state.getRawParameterValue (logan::param::octave)) + 2);
     p.splitKey = static_cast<int> (*state.getRawParameterValue (logan::param::splitKey));
     p.tuningCents = *state.getRawParameterValue (logan::param::tuning);
+    p.impedance = *state.getRawParameterValue (logan::param::impedance) / 100.0;
     for (size_t sec = 0; sec < 2; ++sec)
     {
         for (size_t f = 0; f < 3; ++f)

@@ -1,3 +1,11 @@
+# Every build copies the VST3 to a deploy folder: on Windows <repo>/deploy, which the system VST3 folder
+# links to (README, "Testing in a DAW"); on Linux JUCE's default ~/.vst3.
+if(WIN32)
+    set(LOGAN_VST3_COPY_DIR "${PROJECT_SOURCE_DIR}/deploy")
+else()
+    set(LOGAN_VST3_COPY_DIR "$ENV{HOME}/.vst3")
+endif()
+
 juce_add_plugin(LoganRuns
     PRODUCT_NAME "Logan Runs"
     COMPANY_NAME "Logan Runs"
@@ -10,7 +18,8 @@ juce_add_plugin(LoganRuns
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD FALSE
+    COPY_PLUGIN_AFTER_BUILD TRUE
+    VST3_COPY_DIR "${LOGAN_VST3_COPY_DIR}"
     VST3_CATEGORIES Instrument Synth)
 
 target_sources(LoganRuns PRIVATE

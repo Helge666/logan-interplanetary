@@ -8,10 +8,44 @@
 // the distortion products stay alias-poor without oversampling. A coupling high-pass removes the
 // DC introduced by the asymmetry.
 
+#include "Components.h"
+#include "Matched.h"
+
 #include <cmath>
 
 namespace logan
 {
+// IMPED. rheostat into the assumed load (Components.h): level R_L / (R + R_L), low-pass at
+// 1 / (2 pi (R || R_L) C_cable). Travel 0 = no series resistance (bypass).
+class OutputJack
+{
+public:
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate;
+        setTravel (travel, true);
+        lp.reset();
+    }
+
+    void setTravel (double t, bool force = false)
+    {
+        t = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+        if (! force && std::fabs (t - travel) < 1e-9)
+            return;
+        travel = t;
+        const double r = std::fmax (t * hw::kImpedR, 1.0);
+        gain = hw::kLoadR / (r + hw::kLoadR);
+        const double rPar = r * hw::kLoadR / (r + hw::kLoadR);
+        lp.setup (fs, 1.0 / (2.0 * 3.14159265358979323846 * rPar * hw::kCableC));
+    }
+
+    double process (double x) { return gain * lp.process (x); }
+
+private:
+    double fs = 48000.0, travel = 0.0, gain = 1.0;
+    MatchedOnePole lp;
+};
+
 class OutputStage
 {
 public:

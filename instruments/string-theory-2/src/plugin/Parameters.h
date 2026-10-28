@@ -12,6 +12,7 @@ inline constexpr const char* masterVolume = "master_volume";
 inline constexpr const char* octave = "octave";
 inline constexpr const char* splitKey = "split_key";
 inline constexpr const char* tuning = "tuning";
+inline constexpr const char* impedance = "impedance"; // IMPED. screw (output rheostat)
 
 // Drawbars 0..10, indexed [section][footage] like EngineParams::drawbar (section 0 = treble, 1 = bass;
 // footage 0 = violin, 1 = viola, 2 = cello).

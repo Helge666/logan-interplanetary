@@ -365,3 +365,24 @@ TEST_CASE ("drawbar moves glide instead of jumping")
     REQUIRE (rms (l, half, (size_t) (0.001 * sr)) < 0.1 * steady);                     // no jump
     REQUIRE (db (rms (l, half + (size_t) (0.1 * sr), (size_t) (0.05 * sr))) == Catch::Approx (db (steady)).margin (1.0)); // settled
 }
+
+TEST_CASE ("IMPED. lowers the level and softens the top")
+{
+    const double sr = 48000.0;
+    auto p = quiet();
+    p.splitKey = 0;
+    p.attack = { 0.0, 0.0 };
+    p.mode = logan::Mode::ACC;
+    const auto open = render (sr, 0.8, 57, p);
+    p.impedance = 1.0; // 50K into 47K || 1 nF
+    const auto full = render (sr, 0.8, 57, p);
+    const auto start = (size_t) (0.4 * sr), len = (size_t) (0.3 * sr);
+    const double expectDb = 20.0 * std::log10 (47.0 / 97.0); // divider: -6.3 dB
+    const double lowDiff = db (amplitude (full, sr, 220.0, start, len)) - db (amplitude (open, sr, 220.0, start, len));
+    const double highDiff = db (amplitude (full, sr, 220.0 * 24, start, len)) - db (amplitude (open, sr, 220.0 * 24, start, len));
+    REQUIRE (lowDiff == Catch::Approx (expectDb).margin (0.1));
+    // First-order low-pass at 1 / (2 pi (50K || 47K) 1n) = 6.6 kHz, seen at h24 = 5.28 kHz.
+    const double fc = 1.0 / (2.0 * kPi * (50.0e3 * 47.0e3 / 97.0e3) * 1.0e-9);
+    const double lpDb = -10.0 * std::log10 (1.0 + std::pow (220.0 * 24 / fc, 2.0));
+    REQUIRE (highDiff - lowDiff == Catch::Approx (lpDb).margin (0.15));
+}

@@ -72,4 +72,11 @@ inline constexpr Ladder kCelloTrebleLadder { 33e-9, 100e-9, 100e-9 };   // R13
 inline constexpr Ladder kViolinBassLadder { 33e-9, 100e-9, 100e-9 };    // R12
 inline constexpr Ladder kNoLadder { 0.0, 0.0, 0.0 };                    // Viola/Cello bass: direct
 inline constexpr double kLadderR1 = 100.0e3, kLadderR2 = 33.0e3;
+
+// Output jack: IMPED. (R20) is a 50K rheostat in series with the output (after 100u and the 15K
+// bleeder). With the amplifier input and the cable it forms a divider and a gentle low-pass. The load
+// is not part of the instrument; assumed: a 47K line/amp input and 1 nF of cable (about 10 m).
+inline constexpr double kImpedR = 50.0e3;
+inline constexpr double kLoadR = 47.0e3;
+inline constexpr double kCableC = 1.0e-9;
 } // namespace logan::hw

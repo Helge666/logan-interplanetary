@@ -1,5 +1,7 @@
 # Build output
 /build/
+/deploy/
+/.claude/
 /out/
 /.vs/
 /.vscode/

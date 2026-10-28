@@ -42,9 +42,21 @@ ctest --preset linux
 
 Outputs are in `build/<preset>/src/plugin/LoganRuns_artefacts/Release/` (the renderer in `build/<preset>/tools/render/`):
 
-- `VST3/Logan Runs.vst3`: copy into the system VST3 folder
+- `VST3/Logan Runs.vst3`: also copied after every build to `deploy/` (Windows) or `~/.vst3` (Linux)
 - `Standalone/`: standalone application for testing without a DAW
 - Offline renderer: `logan_render <score.txt> <out.wav> [--sr 48000]`, one note per line: `<start_s> <midi_note> <duration_s>`
+
+## Testing in a DAW (Windows)
+
+Writing to `C:\Program Files\Common Files\VST3` needs administrator rights, so the build copies the plugin to
+`deploy/` instead. Link it once from an administrator PowerShell; afterwards every build is picked up by the
+DAW:
+
+```powershell
+New-Item -ItemType SymbolicLink -Path "C:\Program Files\Common Files\VST3\Logan Runs.vst3" -Target "<repo>\deploy\Logan Runs.vst3"
+```
+
+Close the plugin in the DAW before building, otherwise Windows keeps the DLL locked and the copy fails.
 
 ## Repository contents
 

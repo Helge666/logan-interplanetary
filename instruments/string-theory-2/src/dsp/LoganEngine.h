@@ -12,7 +12,7 @@
 //      lines (Mod. 120/121); SOLO = one BBD line through the SOLO network
 //   -> coupling high-pass -> output (mono; optional stereo spread of the three lines)
 //   -> character: output noise floor, mains hum, BBD noise, oscillator drift, unit tolerances
-//   -> output stage (soft saturation) -> optional noise gate
+//   -> output stage (soft saturation) -> IMPED. rheostat into the amp input -> optional noise gate
 
 #include "BassPerc.h"
 #include "Character.h"
@@ -105,6 +105,7 @@ struct EngineParams
     Mode mode = Mode::O;
     double bassLevel = 0.0, percLevel = 0.0; // drawbar travel 0..1 (Mod. 118)
     bool stereo = false;                     // spread the three BBD lines left / right / centre (not original)
+    double impedance = 0.0;                  // IMPED. screw: series rheostat travel 0..1 (0 = 0 ohm)
     double lineSpread = 0.0;                 // centre-delay tolerance between the BBD lines (seconds)
 
     // Character of the unit (1 = levels measured on Kebu's unit).
@@ -151,6 +152,7 @@ public:
         soloShelfG = std::tan (kPi * mode::kSoloShelfHz / sampleRate);
         rampCoeff = 1.0 - std::exp (-1.0 / (mode::kRampSeconds * sampleRate));
         drawbarCoeff = 1.0 - std::exp (-(double) kDrawbarInterval / (mode::kRampSeconds * sampleRate));
+        controlCoeff = 1.0 - std::exp (-(double) kControlInterval / (mode::kRampSeconds * sampleRate));
         ensemble.prepare (sampleRate);
         bassPerc.prepare (sampleRate);
         outNoise.prepare (sampleRate, chr::kOutputNoisePsd, 0x5EED);
@@ -160,6 +162,8 @@ public:
         levelWander.prepare (sampleRate / kControlInterval, 0x1E7E1 + params.unitSeed, chr::kLevelWanderDb, chr::kLevelWanderHz);
         for (auto& o : outputStage)
             o.prepare (sampleRate);
+        for (auto& j : outputJack)
+            j.prepare (sampleRate);
         gate.prepare (sampleRate);
         applyCharacter();
         updateEnvelopeCoefficients();
@@ -197,6 +201,9 @@ public:
         percNow = percTarget;
         noiseNow = params.noiseAmount;
         humNow = params.humAmount;
+        impedanceNow = params.impedance;
+        for (auto& j : outputJack)
+            j.setTravel (impedanceNow);
         routing = target();
     }
 
@@ -332,6 +339,12 @@ public:
             if (++controlCounter >= kControlInterval)
             {
                 controlCounter = 0;
+                if (std::fabs (params.impedance - impedanceNow) > 0.0)
+                {
+                    glide (impedanceNow, params.impedance, controlCoeff);
+                    for (auto& j : outputJack)
+                        j.setTravel (impedanceNow);
+                }
                 if (params.driftAmount > 0.0)
                 {
                     tone.setTuning (params.tuningCents + params.driftAmount * drift.next());
@@ -392,8 +405,8 @@ public:
             // Output amplifier: noise floor and mains hum enter here, then the saturating stage.
             const double floorV = (noiseNow > 0.0 ? noiseNow * outNoise.next() : 0.0)
                                  + (humNow > 0.0 ? humNow * hum.next() : 0.0);
-            double ol = outputStage[0].process (l - hl + floorV);
-            double orr = outputStage[1].process (r - hr + floorV);
+            double ol = outputJack[0].process (outputStage[0].process (l - hl + floorV));
+            double orr = outputJack[1].process (outputStage[1].process (r - hr + floorV));
             if (params.gate)
             {
                 const double gGate = gate.process (0.5 * (ol + orr) * outScale);
@@ -537,7 +550,7 @@ private:
     double bassTarget = 0.0, percTarget = 0.0, bassNow = 0.0, percNow = 0.0, noiseNow = 0.0, humNow = 0.0;
     static constexpr int kDrawbarInterval = 8;
     std::array<std::array<double, kNumFootages>, kNumSections> drawbarNow {};
-    double drawbarCoeff = 1.0;
+    double drawbarCoeff = 1.0, controlCoeff = 1.0, impedanceNow = 0.0;
     int drawbarCounter = 0;
     bool drawbarsMoving = false;
     mode::Routing routing {};
@@ -552,6 +565,7 @@ private:
     Drift drift, levelWander;
     double supplyGain = 1.0;
     std::array<OutputStage, 2> outputStage;
+    std::array<OutputJack, 2> outputJack;
     Gate gate;
 };
 } // namespace logan
