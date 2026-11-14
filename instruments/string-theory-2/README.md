@@ -62,8 +62,9 @@ Close the plugin in the DAW before building, otherwise Windows keeps the DLL loc
 
 ## Never change
 
-The plugin codes `Lgrs`/`Lgr1` (they make the VST3 class id) and the type `LoganRuns` of the saved
-state: projects saved with "Logan Runs" find the plugin and its settings by them.
+The plugin codes `LgIp`/`LSt2` (they make the VST3 class id) and the type `StringTheory2` of the
+saved state: projects find the plugin and its settings by them. (Builds named "Logan Runs", before
+14.11.2026, had other codes; their projects do not load String Theory II.)
 
 ## Repository contents
 

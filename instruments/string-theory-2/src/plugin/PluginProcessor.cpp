@@ -6,9 +6,9 @@
 
 StringTheoryProcessor::StringTheoryProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      // "LoganRuns" is the type of the saved state (the name before String Theory II).
-      // Never change it: projects saved with older builds would no longer load their settings.
-      state (*this, nullptr, "LoganRuns", logan::param::createLayout())
+      // "StringTheory2" is the type of the saved state: never change it, saved projects would no
+      // longer load their settings.
+      state (*this, nullptr, "StringTheory2", logan::param::createLayout())
 {
     auto p2 = engine2.getParams();
     p2.take = 1;

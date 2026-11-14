@@ -9,11 +9,11 @@ endif()
 juce_add_plugin(StringTheory2
     PRODUCT_NAME "String Theory II"
     COMPANY_NAME "LOGAN Interplanetary"
-    BUNDLE_ID "de.loganinterplanetary.stringtheory2"
+    BUNDLE_ID "de.logan-interplanetary.string-theory-2"
     # The two codes make the VST3 class id: never change them, hosts and saved projects find the
-    # plugin by it (projects saved with "Logan Runs" use it).
-    PLUGIN_MANUFACTURER_CODE Lgrs
-    PLUGIN_CODE Lgr1
+    # plugin by it. LgIp is the maker code of all LOGAN Interplanetary plugins (as in Drumship One).
+    PLUGIN_MANUFACTURER_CODE LgIp
+    PLUGIN_CODE LSt2
     FORMATS VST3 Standalone
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
