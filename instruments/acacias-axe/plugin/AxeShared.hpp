@@ -7,6 +7,7 @@
 #define ALESIAS_AXE_SHARED_HPP
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace axe {
@@ -109,6 +110,26 @@ inline void programName(unsigned n, char out[8])
 	out[3] = 0;
 }
 
+/// The factory programs' names, as the panel prints them under the number keys: groups of
+/// keys with one name, numbered within the group ("BRASS 1".."BRASS 4" on keys 7-10).
+/// User programs have none (the unit stores no names): an empty string.
+inline void factoryName(unsigned n, char out[24])
+{
+	struct Group { unsigned first, count; const char *name; };
+	static constexpr Group kGroups[] = {
+		{ 0, 6, "PERCUSSIVE KEYBOARD" }, { 6, 4, "BRASS" }, { 10, 3, "WOODWIND" },
+		{ 13, 3, "STRINGS" }, { 16, 3, "BASS" }, { 19, 5, "ORGAN" }, { 24, 6, "SYNTH" },
+		{ 30, 2, "EFFECT" },
+	};
+	out[0] = 0;
+	for (const Group &g : kGroups)
+		if (n >= g.first && n < g.first + g.count)
+		{
+			std::snprintf(out, 24, "%s %u", g.name, n - g.first + 1);
+			return;
+		}
+}
+
 enum States : uint32_t
 {
 	kStatePanel = 0,            ///< DSP -> UI: PanelBlob, hex
@@ -121,8 +142,24 @@ enum States : uint32_t
 	kStateRomFile,              ///< UI -> DSP: "<seq> <path>": a file to find the ROM images by
 	kStateMidiIn,               ///< UI -> DSP: the standalone's MIDI IN (StandaloneMidi.hpp)
 	kStateMidiPorts,            ///< DSP -> UI: its ports (StandaloneMidi.hpp)
+	kStateBank,                 ///< UI -> DSP: "<seq> load <path>", "<seq> save <path>" or
+	                            ///< "<seq> default": bank files (below)
 	kStateCount
 };
+
+/// Bank files (.axbank) hold banks A and B as the battery RAM does:
+///
+///    0  "AX80BANK"
+///    8  1            format version
+///    9  n            programs that follow, 1..64, from A 1 on (A 1..A32, then B 1..B32)
+///   10  6 bytes 0
+///   16  n x 45 bytes, one program each: byte i = parameter i + 1, the firmware's own layout
+///
+/// Loading one replaces the first n user programs and leaves the others.
+constexpr char kBankMagic[9] = "AX80BANK";
+constexpr unsigned kBankVersion = 1, kBankHeaderBytes = 16;
+constexpr unsigned kNumUserPrograms = kNumPrograms - kFirstUserProgram;
+constexpr const char *kBankExtension = ".axbank";
 
 /// Field separator in the status texts (StandaloneBar.hpp uses the same).
 constexpr char kFieldSep = '\x1f';

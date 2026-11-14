@@ -10,7 +10,7 @@ from one place.
 | File | What |
 |---|---|
 | `FileIO.hpp` | whole files in and out, wide paths on Windows |
-| `Folders.hpp` | where ROM images are searched and copied to |
+| `Folders.hpp` | where ROM images are searched and copied to; the settings folder and the folders last picked from (added here, from Ostrich 220's panel) |
 | `ZipReader.hpp` | ROM images out of zip files (MAME sets) |
 | `MidiInput.*`, `StandaloneMidi.hpp` | MIDI IN for the Windows standalone |
 | `StandaloneBar.hpp` | the bar under the panel: MIDI IN, BUFFER, lists |

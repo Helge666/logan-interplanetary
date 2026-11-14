@@ -22,6 +22,9 @@
     --midi LIST      "hex[@sec],...": short MIDI messages (a program change "c205@1.5"),
                      a bare one at 0.5 s
     --load FILE      a state saved before (--save), loaded before the first block
+    --load-at F@S    a state loaded at second S, between two blocks (a file of DPF state
+                     with only some keys: what a panel sends, e.g. Acacia's Axe's "bank");
+                     may be given more than once
     --save FILE      the state after the last block goes to this file
     --show-state     prints the state (DPF writes text; what is not printable as '.')
     --settle S       waits this long before saving the state (work on the plugin's threads,
@@ -202,7 +205,7 @@ static int usage(const char *self)
 	fprintf(stderr, "usage: %s Plugin.clap out.wav [--notes key@sec:len,...] [--hold s] [--channel n]\n"
 	                "       [--velocity n] [--rate hz] [--seconds s] [--param id=value,...] [--press id@sec,...]\n"
 	                "       [--midi hex@sec,...]\n"
-	                "       [--load file] [--save file] [--show-state] [--settle s] [--raw file]\n"
+	                "       [--load file] [--load-at file@sec] [--save file] [--show-state] [--settle s] [--raw file]\n"
 	                "       [--midi-out file] [--realtime]       (shared/tools/ostrich_clap_render.c)\n", self);
 	return 2;
 }
@@ -213,6 +216,7 @@ int main(int argc, char **argv)
 		return usage(argv[0]);
 	const char *notes_arg = "60", *param_arg = "", *press_arg = "", *midi_arg = "";
 	const char *load = NULL, *save = NULL, *raw = NULL, *midi_out = NULL;
+	const char *load_at[MAX_ITEMS]; int nload_at = 0;
 	double hold = 2.0, rate = 48000.0, seconds = 6.0, settle = 0.0;
 	int channel = 1, velocity = 100;
 	bool show_state = false, realtime = false;
@@ -233,6 +237,7 @@ int main(int argc, char **argv)
 		else if (strcmp(a, "--press") == 0) press_arg = v;
 		else if (strcmp(a, "--midi") == 0) midi_arg = v;
 		else if (strcmp(a, "--load") == 0) load = v;
+		else if (strcmp(a, "--load-at") == 0) { if (nload_at < MAX_ITEMS) load_at[nload_at ++] = v; }
 		else if (strcmp(a, "--save") == 0) save = v;
 		else if (strcmp(a, "--settle") == 0) settle = atof(v);
 		else if (strcmp(a, "--raw") == 0) raw = v;
@@ -337,9 +342,27 @@ int main(int argc, char **argv)
 	float *out[MAX_CHANNELS];
 	for (uint32_t c = 0; c < nchan; c ++)
 		out[c] = calloc(total + FRAMES, sizeof(float));
+	struct { char *file; uint32_t frame; } loads_at[MAX_ITEMS]; int nloads_at = 0;
+	for (int j = 0; j < nload_at; j ++)
+	{
+		char *f = strdup(load_at[j]), *at = strrchr(f, '@');
+		uint32_t frame = 0;
+		if (at) { *at = 0; frame = (uint32_t)(rate * atof(at + 1)); }
+		loads_at[nloads_at].file = f;
+		loads_at[nloads_at ++].frame = frame;
+	}
 	static events_t evs;
 	for (uint32_t pos = 0; pos < total; pos += FRAMES)
 	{
+		for (int j = 0; j < nloads_at; j ++)
+			if (loads_at[j].frame >= pos && loads_at[j].frame < pos + FRAMES)
+			{
+				buf_t b = { 0 };
+				if (!st || !read_file(loads_at[j].file, &b)) { fprintf(stderr, "cannot load the state %s\n", loads_at[j].file); return 1; }
+				clap_istream_t is = { &b, istream_read };
+				printf("state at %.2f s: %s\n", pos / rate, st->load(p, &is) ? "loaded" : "LOAD FAILED");
+				free(b.p);
+			}
 		evs.n = 0;
 		for (int j = 0; j < nparams; j ++)
 		{

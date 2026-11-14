@@ -161,6 +161,71 @@ constexpr int      kAnPara = 6;            ///< IC2 AN6: the PARA pot
 /// Where program n is stored (0x4AE5): the EPROM, or the battery RAM.
 inline uint16_t programAddress(unsigned n) { return uint16_t((n < 0x20 ? 0x5A60 : 0xB260) + 45 * n); }
 
+// ---- bank files (AxeShared.hpp) ------------------------------------------------------------
+
+/// Banks A and B: the user programs, 64 x 45 bytes from the start of the battery RAM (0xB800).
+constexpr size_t kBankBytes = size_t(kNumUserPrograms) * kNumProgParams;
+static_assert(kBankBytes <= alesias::AX80Core::kNvramBytes, "the banks are in the battery RAM");
+
+/// The banks a new instance starts with, when the user saved some.
+fs::path defaultBankFile()
+{
+	const fs::path d = ostrich::configDir(kFolderName);
+	return d.empty() ? d : d / upath(std::string("default") + kBankExtension);
+}
+
+std::vector<uint8_t> encodeBank(const uint8_t *banks)
+{
+	std::vector<uint8_t> f(kBankHeaderBytes, 0);
+	std::memcpy(f.data(), kBankMagic, 8);
+	f[8] = uint8_t(kBankVersion);
+	f[9] = uint8_t(kNumUserPrograms);
+	f.insert(f.end(), banks, banks + kBankBytes);
+	return f;
+}
+
+/// A bank file's programs into `banks` (kBankBytes; only the first `count` programs are
+/// written).  Also takes a whole battery-RAM image (tools/make_patch_nvram.py).  Else false
+/// and why.
+bool decodeBank(const std::vector<uint8_t> &f, uint8_t *banks, unsigned &count, std::string &why)
+{
+	const uint8_t *data;
+	if (f.size() == alesias::AX80Core::kNvramBytes)
+	{
+		data = f.data();
+		count = kNumUserPrograms;
+	}
+	else
+	{
+		if (f.size() < kBankHeaderBytes || std::memcmp(f.data(), kBankMagic, 8) != 0)
+		{
+			why = "is no bank file";
+			return false;
+		}
+		if (f[8] != kBankVersion)
+		{
+			why = "is a bank file of a newer version";
+			return false;
+		}
+		count = f[9];
+		if (count < 1 || count > kNumUserPrograms || f.size() != kBankHeaderBytes + size_t(count) * kNumProgParams)
+		{
+			why = "is damaged (its length does not match)";
+			return false;
+		}
+		data = f.data() + kBankHeaderBytes;
+	}
+	// The firmware stores 0..99 divided by the parameter's step: anything larger is no program.
+	for (size_t i = 0; i < size_t(count) * kNumProgParams; i ++)
+		if (data[i] > 99)
+		{
+			why = "holds values no AX-80 program has";
+			return false;
+		}
+	std::memcpy(banks, data, size_t(count) * kNumProgParams);
+	return true;
+}
+
 /// The firmware's step for a parameter (table 0x4826): value = ((PARA >> 1) - 14) / step.
 inline int paramStep(unsigned p)
 {
@@ -437,6 +502,7 @@ protected:
 		case kStateRomFile:   state.key = "romfile";   state.label = "ROM image file"; state.hints = kStateIsOnlyForDSP; break;
 		case kStateMidiIn:    state.key = "midiin";    state.label = "MIDI IN port";   state.hints = kStateIsOnlyForDSP; break;
 		case kStateMidiPorts: state.key = "midiports"; state.label = "MIDI IN ports";  state.hints = kStateIsOnlyForUI; break;
+		case kStateBank:      state.key = "bank";      state.label = "Bank file";      state.hints = kStateIsOnlyForDSP; break;
 		}
 	}
 
@@ -546,6 +612,28 @@ protected:
 			m_midi.setState(value);
 			return;
 		}
+		if (std::strcmp(key, "bank") == 0)
+		{
+			// As with the ROMs: only the instance that plays reads and writes files.
+			unsigned seq = 0;
+			int used = 0;
+			char verb[8] = {};
+			if (!m_activated || std::sscanf(value, "%u %7s%n", &seq, verb, &used) < 2)
+				return;
+			std::string path = value + used;
+			path.erase(0, std::min(path.size(), path.find_first_not_of(' ')));
+			const bool ok = std::strcmp(verb, "default") == 0
+				|| ((std::strcmp(verb, "load") == 0 || std::strcmp(verb, "save") == 0) && !path.empty());
+			if (!ok)
+				return;
+			{
+				std::lock_guard<std::mutex> lock(m_workLock);
+				m_bankVerb = verb;
+				m_bankPath = path;
+			}
+			m_workCv.notify_all();
+			return;
+		}
 	}
 
 	// ---- audio ---------------------------------------------------------------------------
@@ -610,6 +698,11 @@ protected:
 			}
 			if (size == 0 || data == nullptr || data[0] >= 0xF0)
 				continue;
+			// DPF's CLAP wrapper hands every message over as 3 bytes; the firmware would take
+			// the third byte of a program change or channel pressure as one more, by running
+			// status (a program change to n, then to 0).
+			if (data[0] >= 0x80)
+				size = std::min<uint32_t>(size, (data[0] & 0xF0) == 0xC0 || (data[0] & 0xF0) == 0xD0 ? 2 : 3);
 			const double t = t0 + double(frame) / m_hostRate;
 			for (uint32_t b = 0; b < size; b ++)
 				m->core.midi_in(t, data[b]);
@@ -623,6 +716,8 @@ protected:
 		}
 		if (const int n = m_writeRequest.exchange(-1); n >= 0)
 			writeProgram(*m, unsigned(n));
+		if (m_bankPending.load())
+			applyBank(*m);
 
 		for (uint32_t done = 0; done < frames; )
 		{
@@ -674,6 +769,26 @@ private:
 			m.poke(uint16_t(to + p), m.peek(uint16_t(kEditBuffer + p)));
 		m_editor.forget();
 		selectProgram(m, n);
+		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
+	}
+
+	/// A loaded bank file into the battery RAM.  A user program being played is loaded
+	/// again, so that what sounds is what the file holds.
+	void applyBank(Machine &m)
+	{
+		std::unique_lock<std::mutex> lock(m_bankLock, std::try_to_lock);
+		if (!lock.owns_lock())
+			return;                             // the worker is filling it: next block
+		const uint16_t to = programAddress(kFirstUserProgram);
+		for (size_t i = 0; i < size_t(m_bankCount) * kNumProgParams; i ++)
+			m.poke(uint16_t(to + i), m_bankIn[i]);
+		m_bankPending.store(false);
+		const uint8_t current = m.peek(kVvProgram);
+		if (current >= kFirstUserProgram && current < kFirstUserProgram + m_bankCount)
+		{
+			m_editor.forget();
+			selectProgram(m, current);
+		}
 		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
 	}
 
@@ -781,9 +896,21 @@ private:
 		std::unique_lock<std::mutex> lock(m_workLock);
 		for (;;)
 		{
-			m_workCv.wait(lock, [this] { return m_quit || m_bootWanted || !m_romFile.empty(); });
+			m_workCv.wait(lock, [this] { return m_quit || m_bootWanted || !m_romFile.empty() || !m_bankVerb.empty(); });
 			if (m_quit)
 				return;
+			if (!m_bankVerb.empty())
+			{
+				const std::string verb = m_bankVerb, path = m_bankPath;
+				m_bankVerb.clear();
+				lock.unlock();
+				if (verb == "load")
+					loadBank(upath(path));
+				else
+					saveBank(verb == "save" ? upath(path) : defaultBankFile(), verb != "save");
+				lock.lock();
+				continue;
+			}
 			if (!m_romFile.empty())
 			{
 				const fs::path picked = upath(m_romFile);
@@ -827,8 +954,24 @@ private:
 		const auto &program = r.found[size_t(prog)].data;
 		m->core.loadMaskRom(mask.data(), mask.size());
 		m->core.loadProgramRom(program.data(), program.size());
+		std::string banksFrom;
 		{
+			// No session's battery RAM: a new instance.  It starts with the banks the user
+			// made the default, if any.
 			std::lock_guard<std::mutex> lock(m_nvramLock);
+			if (!m_haveNvram)
+			{
+				const fs::path f = defaultBankFile();
+				std::error_code ec;
+				unsigned count = 0;
+				std::string why;
+				if (!f.empty() && fs::is_regular_file(f, ec)
+					&& decodeBank(readFile(f), m_nvram.data(), count, why))
+				{
+					m_haveNvram = true;
+					banksFrom = "  |  Banks from " + pstr(f);
+				}
+			}
 			if (m_haveNvram)
 				m->core.loadNvram(m_nvram.data(), m_nvram.size());
 		}
@@ -869,7 +1012,71 @@ private:
 			m_running.store(true);
 		}
 		m.reset();                              // the old machine, outside the lock
-		setStatus(std::string("AX-80 ") + kKnown[prog].what + " running.  ROMs from " + pstr(r.where));
+		setStatus(std::string("AX-80 ") + kKnown[prog].what + " running.  ROMs from " + pstr(r.where) + banksFrom);
+	}
+
+	// ---- bank files, on the worker thread ------------------------------------------------
+
+	void loadBank(const fs::path &from)
+	{
+		std::error_code ec;
+		const auto size = fs::file_size(from, ec);
+		if (ec || size > 0x10000)
+		{
+			setStatus(pstr(from.filename()) + (ec ? ": cannot read it." : " is no bank file."));
+			return;
+		}
+		std::vector<uint8_t> banks(kBankBytes);
+		unsigned count = 0;
+		std::string why;
+		if (!decodeBank(readFile(from), banks.data(), count, why))
+		{
+			setStatus(pstr(from.filename()) + " " + why + ".");
+			return;
+		}
+		{
+			std::lock_guard<std::mutex> lock(m_bankLock);
+			m_bankIn = banks;
+			m_bankCount = count;
+			m_bankPending.store(true);
+		}
+		// Into the snapshot too: a session saved before the next one has the banks.
+		{
+			std::lock_guard<std::mutex> lock(m_nvramLock);
+			std::memcpy(m_nvram.data(), banks.data(), size_t(count) * kNumProgParams);
+		}
+		char last[8];
+		programName(kFirstUserProgram + count - 1, last);
+		setStatus("Loaded A 1 to " + std::string(last) + " from " + pstr(from) + "."
+			+ (m_running.load() ? "" : "  The unit takes them once it runs."));
+	}
+
+	void saveBank(const fs::path &to, bool asDefault)
+	{
+		if (to.empty())
+		{
+			setStatus("No settings folder for the default banks.");
+			return;
+		}
+		std::vector<uint8_t> file;
+		{
+			std::lock_guard<std::mutex> lock(m_nvramLock);
+			if (!m_haveNvram)
+			{
+				setStatus("Nothing to save yet: the unit has not run.");
+				return;
+			}
+			file = encodeBank(m_nvram.data());
+		}
+		std::error_code ec;
+		fs::create_directories(to.parent_path(), ec);
+		if (!writeFile(to, file))
+		{
+			setStatus("Could not write " + pstr(to) + ".");
+			return;
+		}
+		setStatus(asDefault ? "New instances start with banks A and B as they are now (" + pstr(to) + ")."
+		                    : "Saved banks A and B to " + pstr(to) + ".");
 	}
 
 	// ---- ROMs picked in the panel ----------------------------------------------------
@@ -959,6 +1166,13 @@ private:
 	std::chrono::steady_clock::time_point m_bootAt {};
 	Session m_session;
 	std::string m_romFile;
+	std::string m_bankVerb, m_bankPath;         // a bank file job: "load", "save", "default"
+
+	// A loaded bank on its way to the audio thread.
+	std::mutex m_bankLock;
+	std::vector<uint8_t> m_bankIn;
+	unsigned m_bankCount = 0;
+	std::atomic<bool> m_bankPending { false };
 
 	mutable std::mutex m_nvramLock;
 	std::vector<uint8_t> m_nvram;

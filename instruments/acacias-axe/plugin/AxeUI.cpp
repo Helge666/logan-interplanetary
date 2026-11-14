@@ -10,6 +10,7 @@
 #include "DistrhoUI.hpp"
 #include "DistrhoStandaloneUtils.hpp"
 #include "AxeShared.hpp"
+#include "../../../shared/plugin/Folders.hpp"
 #include "../../../shared/plugin/PanelSize.hpp"
 #include "../../../shared/plugin/StandaloneBar.hpp"
 
@@ -107,10 +108,13 @@ inline Rect barRect(const Rect &f)
 
 // ---- the header ----------------------------------------------------------------------------
 
-const Rect kProgDisplay { 470.0f, 16.0f, 120.0f, 44.0f };
+// The display: the number in LEDs, then a factory program's name as the panel prints it.
+const Rect kProgDisplay { 470.0f, 16.0f, 290.0f, 44.0f };
+constexpr float kProgNumberW = 96.0f;
 const Rect kProgDown    { kProgDisplay.x - 34.0f, 24.0f, 28.0f, 28.0f };
 const Rect kProgUp      { kProgDisplay.x + kProgDisplay.w + 6.0f, 24.0f, 28.0f, 28.0f };
 const Rect kWrite       { kProgUp.x + kProgUp.w + 22.0f, 26.0f, 70.0f, 24.0f };
+const Rect kBank        { kWrite.x + kWrite.w + 8.0f, 26.0f, 70.0f, 24.0f };
 const Rect kKnob        { 1150.0f, 12.0f, 50.0f, 50.0f };
 
 // The bar: MIDI IN and BUFFER (the standalone) at the right, the status line takes the rest.
@@ -123,6 +127,8 @@ const Rect kRomBox    { 120.0f, 140.0f, 1000.0f, 260.0f };
 const Rect kRomChoose { 150.0f, 330.0f, 160.0f, 28.0f };
 
 constexpr double kFollowAfterSeconds = 0.6;     // a fader let go follows the firmware again
+
+constexpr const char *kSettingsName = "LOGAN Interplanetary/Acacias Axe";   // as AxePlugin.cpp
 
 } // anonymous namespace
 
@@ -184,10 +190,23 @@ protected:
 
 	void uiFileBrowserSelected(const char *filename) override
 	{
-		const bool asked = m_browsing;
-		m_browsing = false;
-		if (!asked || filename == nullptr || filename[0] == '\0')
+		const Browse asked = m_browsing;
+		m_browsing = kBrowseNone;
+		if (asked == kBrowseNone || filename == nullptr || filename[0] == '\0')
 			return;
+		if (asked == kBrowseBankLoad || asked == kBrowseBankSave)
+		{
+			std::string path = filename;
+			ostrich::rememberFolder(kSettingsName, "bank", dirOf(path));
+			if (asked == kBrowseBankSave)
+			{
+				const size_t dot = path.find_last_of('.'), cut = path.find_last_of("/\\");
+				if (dot == std::string::npos || (cut != std::string::npos && dot < cut))
+					path += kBankExtension;
+			}
+			sendBank(asked == kBrowseBankSave ? "save" : "load", path);
+			return;
+		}
 		m_romDir = dirOf(filename);
 		m_romChecking = true;
 		m_romAskedAt = Clock::now();
@@ -235,12 +254,17 @@ protected:
 			}
 			if (kProgDisplay.contains(x, y))
 			{
-				m_bar.open(m_programList, kProgDisplay, 64.0f);
+				m_bar.open(m_programList, kProgDisplay, 200.0f);
 				return true;
 			}
 			if (kWrite.contains(x, y))
 			{
 				m_bar.open(m_writeList, kWrite, 64.0f);
+				return true;
+			}
+			if (kBank.contains(x, y))
+			{
+				m_bar.open(m_bankList, kBank, 300.0f);
 				return true;
 			}
 			if (kKnob.contains(x, y))
@@ -409,6 +433,27 @@ private:
 		setState("write", msg.c_str());
 	}
 
+	void sendBank(const char *verb, const std::string &path)
+	{
+		const std::string msg = std::to_string(++ m_seq) + " " + verb + (path.empty() ? "" : " " + path);
+		setState("bank", msg.c_str());
+	}
+
+	void browseBank(bool save)
+	{
+		if (m_browsing != kBrowseNone)
+			return;
+		const std::string dir = ostrich::lastFolder(kSettingsName, "bank");
+		FileBrowserOptions opts;
+		opts.saving = save;
+		opts.defaultName = save ? "AX-80 banks.axbank" : nullptr;
+		opts.title = save ? "Save banks A and B (.axbank)" : "Load banks A and B (.axbank)";
+		opts.startDir = dir.empty() ? nullptr : dir.c_str();
+		m_browsing = save ? kBrowseBankSave : kBrowseBankLoad;
+		if (!openFileBrowser(opts))
+			m_browsing = kBrowseNone;
+	}
+
 	// ---- drawing -----------------------------------------------------------------------
 
 	void drawPanel()
@@ -568,7 +613,16 @@ private:
 		fontSize(28);
 		textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
 		fillColor(running ? kLed : kLedDim);
-		text(kProgDisplay.x + kProgDisplay.w / 2 - 6, kProgDisplay.y + kProgDisplay.h / 2 + 1, name, nullptr);
+		text(kProgDisplay.x + kProgNumberW / 2, kProgDisplay.y + kProgDisplay.h / 2 + 1, name, nullptr);
+		char fname[24];
+		factoryName(running ? m_panel.program : kNumPrograms, fname);
+		if (fname[0] != '\0')
+		{
+			fontSize(13);
+			textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+			fillColor(kLed);
+			text(kProgDisplay.x + kProgNumberW, kProgDisplay.y + kProgDisplay.h / 2 + 1, fname, nullptr);
+		}
 		// Edited since loaded: a dot, as the unit marks it.
 		if (running && (m_panel.flags & 4))
 		{
@@ -583,9 +637,10 @@ private:
 		text(kProgDisplay.x + kProgDisplay.w / 2, kProgDisplay.y - 3, "PROGRAM", nullptr);
 
 		m_bar.button(kWrite, "WRITE\xe2\x80\xa6", m_bar.isOpen(m_writeList));
+		m_bar.button(kBank, "BANK\xe2\x80\xa6", m_bar.isOpen(m_bankList));
 
 		// The MIDI lamp.
-		const float lx = kWrite.x + kWrite.w + 40, ly = kWrite.y + kWrite.h / 2;
+		const float lx = kBank.x + kBank.w + 30, ly = kBank.y + kBank.h / 2;
 		beginPath();
 		circle(lx, ly, 4);
 		fillColor((m_panel.flags & 2) ? Color(255, 80, 60) : Color(60, 24, 20));
@@ -679,14 +734,14 @@ private:
 
 	void browseRom()
 	{
-		if (m_romChecking)
+		if (m_romChecking || m_browsing != kBrowseNone)
 			return;
 		FileBrowserOptions opts;
 		opts.title = "Pick ax80.zip or an AX-80 ROM image -- the rest of its folder is searched too";
 		opts.startDir = m_romDir.empty() ? nullptr : m_romDir.c_str();
-		m_browsing = true;
+		m_browsing = kBrowseRom;
 		if (!openFileBrowser(opts))
-			m_browsing = false;
+			m_browsing = kBrowseNone;
 	}
 
 	void drawRomSetup()
@@ -728,7 +783,13 @@ private:
 		AxeUI &ui;
 		explicit ProgramList(AxeUI &u) : ui(u) {}
 		int count() const override { return int(kNumPrograms); }
-		std::string label(int i) const override { char n[8]; programName(unsigned(i), n); return n; }
+		std::string label(int i) const override
+		{
+			char n[8], f[24];
+			programName(unsigned(i), n);
+			factoryName(unsigned(i), f);
+			return f[0] != '\0' ? std::string(n) + "  " + f : std::string(n);
+		}
 		bool current(int i) const override { return unsigned(i) == ui.m_panel.program; }
 		bool ruleAfter(int i) const override { return (i & 31) == 31; }
 		void choose(int i) override { ui.sendProgram(unsigned(i)); }
@@ -749,6 +810,31 @@ private:
 		void choose(int i) override { ui.sendWrite(unsigned(i) + kFirstUserProgram); }
 	};
 
+	struct BankList : ostrich::BarList
+	{
+		AxeUI &ui;
+		explicit BankList(AxeUI &u) : ui(u) {}
+		int count() const override { return 3; }
+		std::string label(int i) const override
+		{
+			static const char *const items[] = {
+				"Load banks A and B\xe2\x80\xa6",
+				"Save banks A and B\xe2\x80\xa6",
+				"New instances start with these banks",
+			};
+			return items[i];
+		}
+		bool current(int) const override { return false; }
+		bool ruleAfter(int i) const override { return i == 1; }
+		void choose(int i) override
+		{
+			if (i == 2)
+				ui.sendBank("default", std::string());
+			else
+				ui.browseBank(i == 1);
+		}
+	};
+
 	PanelBlob m_panel;
 	uint8_t m_value[kNumProgParams] = {};
 	Clock::time_point m_touched[kNumProgParams] {};
@@ -759,15 +845,18 @@ private:
 	float m_dragY = 0, m_dragStartDb = 0;
 
 	std::string m_status;
-	bool m_browsing = false, m_romChecking = false;
+	enum Browse { kBrowseNone, kBrowseRom, kBrowseBankLoad, kBrowseBankSave };
+	Browse m_browsing = kBrowseNone;
+	bool m_romChecking = false;
 	unsigned m_seq = 0;
 	std::string m_romDir;
 	Clock::time_point m_romAskedAt {};
 
 	ostrich::PanelSize m_size { *this, kW, kH };
-	ostrich::StandaloneBar m_bar { *this, "LOGAN Interplanetary/Acacias Axe", kBarY, kW };
+	ostrich::StandaloneBar m_bar { *this, kSettingsName, kBarY, kW };
 	ProgramList m_programList { *this };
 	WriteList m_writeList { *this };
+	BankList m_bankList { *this };
 
 	DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AxeUI)
 };

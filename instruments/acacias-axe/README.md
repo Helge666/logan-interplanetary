@@ -5,7 +5,8 @@ Emulation of the Akai AX-80 (1984, 8 voices) as a plugin (VST3, CLAP, standalone
 the first plugin build of that day was named "Alesia's Axe"; the code's namespace `alesias`
 and some file names still carry that name.
 
-Status (14.11.2026): first plugin build, not yet tried in a DAW. The original firmware runs in
+Status (14.11.2026): the plugin plays in Cubase; the owner went through all factory presets
+and finds them as close to the unit as memory allows. The original firmware runs in
 `core/` and plays MIDI. `voice/` models the analog voices. `plugin/` is the DPF plugin: one
 fader per program parameter, working the unit's own edit mode. `tools/ax80_trace` writes
 what the firmware sends to the voices as CSV, and `tools/ax80_render` writes a WAV. Some
@@ -26,6 +27,18 @@ On Windows, copy `bin-win/*` to `deploy/` and run `tools\install-plugins.ps1` on
 the VST3 into Common Files). The plugin looks for MAME's `ax80.zip` (or the loose images) in
 `%PROGRAMDATA%\LOGAN Interplanetary\Acacias Axe\roms`, the other folders its status line
 names, or `$ACACIAS_AXE_ROMS`; CHOOSE FILE on the panel copies them there.
+
+The display shows a factory program's name as the panel prints it under the number keys
+(PERCUSSIVE KEYBOARD 1-6, BRASS 1-4, WOODWIND 1-3, STRINGS 1-3, BASS 1-3, ORGAN 1-5,
+SYNTH 1-6, EFFECT 1-2). User programs have no names; the unit stores none.
+
+Banks A and B (the 64 user programs, written with WRITE) are kept in the host's session with
+the rest of the battery RAM. BANK on the panel saves them to a file and loads them back
+(`.axbank`, format in `plugin/AxeShared.hpp`; a battery-RAM image of 4 KB loads too).
+"New instances start with these banks" writes them to `default.axbank` in
+`%APPDATA%\LOGAN Interplanetary\Acacias Axe` (`~/.config/...` on Linux): every instance
+without a session of its own starts with it. The folder last used for bank files is kept in
+`folders.txt` there.
 
 Build, trace and render the core alone (Linux; the MAME sources it needs are in `core/mame/`):
 

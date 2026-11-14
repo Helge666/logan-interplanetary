@@ -54,17 +54,25 @@ Each phase ends with a check that can fail.
    - The session keeps the battery RAM and the edit buffer (program + 45 bytes); a restore
      boots, selects the program and replays the edits.
    - Checked headless with `shared/tools/ostrich_clap_render.c`: boot, notes, a fader,
-     save and restore. Not yet in a DAW.
-   - Left: the owner's test in Cubase; the panel's look (owner's photo in `research/`);
-     the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels and TUNE as
-     controls.
+     save and restore, bank files (`--load-at` sends the panel's state). In Cubase
+     (owner, 14.11.2026): plays; all factory presets as close as memory allows.
+   - Bank files (14.11.2026): BANK saves and loads A and B as `.axbank`; a default bank
+     for new instances. The factory programs' names (printed on the panel) in the display.
+   - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
+     third byte reached the firmware as a second program change (to 0). The plugin now cuts
+     each message to its length.
+   - Left: the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels and TUNE
+     as controls; telling the host about value changes the firmware makes.
+   - The panel's look stays as it is (owner, 14.11.2026: it stands on its own); details may
+     follow.
    - Panel (owner, 14.11.2026): not a 1:1 copy. The AX-80 shows each parameter as a bar
      graph and sets the selected one with a knob. That maps well onto vertical faders, one
      per parameter, whose look can be refined later.
    - Patches: stock firmware has no SysEx, and the I2/K2/L2 update is not ours to use.
      - The plugin state holds the battery-RAM image, which has all 64 user programs.
        Single programs can be read and written there directly (45 bytes at
-       0xB800 + 45 x n).
+       0xB800 + 45 x n). Bank files carry them between sessions (done, see above).
+     - Next (owner, 14.11.2026): the tape interface, after the bank files.
      - The cassette interface could later load and save patch files, and maybe original tape
        dumps (WAV). The bits could be taken before they become audio. Owner's idea, to be
        checked when the plugin exists.
