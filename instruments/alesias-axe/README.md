@@ -16,7 +16,43 @@ kept outside the repository in `research/alesias-axe/` of the umbrella folder;
 - MAME has an incomplete AX-80 driver (no sound) and models of the µPD7811, 8253, 8255, 8279 and
   the CEM3372. Ostrich 220 in the sibling project already builds on our MAME fork.
 
-## Open decisions
+## Findings of 14.11.2026 (service manual block diagrams, MAME source, links)
 
-- Framework: DPF (like the Ostrich instruments) is the favourite.
-- Run the AX-80's firmware (like Ostrich) or model the control logic directly.
+- **The firmware makes the control voltages.** One D/A converter on the CPU board feeds 40
+  sample-and-hold channels on the voice board through five TC4051 multiplexers. Four
+  multiplexers serve per-voice CVs (2 x sawtooth slope "KB-CV", VCF, VCA = 32 channels). One
+  serves CVs shared by all voices (pulse width, DCO1 and DCO2 mix level, resonance, high-pass).
+  So the envelopes, LFOs, key tracking and velocity are software, refreshed at the S/H rate.
+  The block diagram labels the per-voice and shared VCF/HPF lines confusingly. Check them
+  against the voice schematic in the high-resolution scan.
+- **The DCOs work like this.** The 6.5548 MHz master clock goes through an octave divider
+  (16'/8'/4') into 16 of the 18 8253 counters (2 per voice). The counter output resets a
+  NJM4558 ramp generator, whose slope follows the KB-CV so that the amplitude stays constant
+  over the keyboard. A comparator ("slice") derives the pulse, and CD4011 gates shape it. Hard
+  and soft sync/cross-modulation switch DCO2 against DCO1. A CD4013 flip-flop makes the sub
+  oscillator from DCO1. Pitch modulation (LFO, EG to DCO2, bend) means the CPU rewrites the
+  counter divisors, so it is stepped.
+- **The rest of the voice:** CEM3372 (two input VCAs as mixer, 4-pole LPF, VCA), then a
+  buffer. All 8 voices are summed into a high-pass (BA6110), then the output.
+- **ROMs:** MAME's set `ax80.zip` holds the µPD7811 mask ROM (4 KB, used by both CPUs) and
+  the program EPROM in revisions I, K and L (8 KB each). The revisions pair with CEM3372 B, C
+  and D. Bob Grieb's (tauntek) I2/K2/L2 update adds SysEx and other features. It is licensed
+  and not ours to ship. The factory RAM presets exist as SysEx files.
+- **MAME's CEM3372** (m1macrophage, BSD-3-Clause) is a TPT/ZDF 4-pole with a tanh at the
+  input. Cutoff is 19 mV/oct. Resonance is linear in its CV, with self-oscillation at 2.8 V
+  (TODO in the source). The drive is a guess (TODO).
+- **Sound references:** there is no unit to measure. Instead there are:
+  - publicsamples/Akai-AX80: public domain multisamples of 41 user patches, 4 velocity layers
+    per key, about 1.5 GB in the release;
+  - demo videos (e.g. Valmont, "17 more great sounds", 2023);
+  - the factory preset tape (WAV);
+  - the owner's own recordings from the 1980s.
+  Demos of factory presets are the best A/B targets: their patch data is known.
+
+## Decisions
+
+- 14.11.2026: run the AX-80's own firmware and model the analog voice. The plan is in
+  [ROADMAP.md](ROADMAP.md), the hardware in [analysis/HARDWARE.md](analysis/HARDWARE.md).
+- Framework: DPF, like the Ostrich instruments (favourite, confirm before the plugin phase).
+- The owner's 1980s recordings (songs, 4-track and cassette, digitised much later) are a
+  personal listening reference only; nothing is measured from them.

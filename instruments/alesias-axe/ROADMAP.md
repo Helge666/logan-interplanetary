@@ -1,0 +1,33 @@
+# Alesia's Axe: roadmap
+
+Decided 14.11.2026: **the AX-80's own firmware runs; the analog voice is modelled.** The
+firmware makes everything that reaches the voice as a control voltage or a counter value, so
+envelopes, LFOs and patch data are exact. The model does the rest: ramps, sync, sub
+oscillator, CEM3372, high-pass. The user supplies the ROMs (MAME's `ax80.zip`), as with the
+Ostrich instruments.
+
+Each phase ends with a check that can fail.
+
+1. **Hardware map** (started): [analysis/HARDWARE.md](analysis/HARDWARE.md). Still open:
+   - the address decoding of the I/O block;
+   - the D/A converter's resolution and scale;
+   - which multiplexer channel carries which CV;
+   - the component values of one voice, from the high-resolution voice schematic.
+2. **Firmware core, no sound.** The machine is built from MAME's devices: µPD7811 x2, 8253 x6,
+   8255 x2, 8279, the CPU latch between them, and the S/H bank as 40 registers. It runs without
+   the MAME framework, like Ostrich 220's core (`plugin/compat/emu.h`), copied and adapted.
+   - MIDI in, then the key matrix and wheels.
+   - Output: a trace of each CV and each counter divisor over time.
+   - Check: a factory patch plays and the trace shows plausible envelopes, LFO and pitch.
+3. **Voice model, offline.** Turn the trace into sound: counters → ramps → slice/sync/sub →
+   CEM3372 (start from MAME's model) → VCA → sum → HPF.
+   - A renderer like `logan_render` (score in, WAV out).
+   - Check: static waveforms against the publicsamples recordings.
+4. **Plugin.** DPF like the Ostrich instruments: CLAP and VST3, Windows and Linux, standalone.
+   Core and voice run in real time. A panel with the display and the parameter keys.
+5. **Tuning by ear.** A/B files against demos of factory presets and the publicsamples set. The
+   owner's own recordings from the 1980s are for listening only, not for measuring.
+
+Open:
+- Which ROM/CEM revision is the default (MAME uses K).
+- Plugin codes (VST3 class id, CLAP id): fixed once, before the first build.
