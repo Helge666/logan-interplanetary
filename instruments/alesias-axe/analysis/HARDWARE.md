@@ -1,87 +1,133 @@
 # AX-80 hardware: what the emulation must reproduce
 
-Read from the service manual (CPU schematic 850313A, voice schematic 850314A, block diagrams
-850321A/850322A), MAME's `akaiax80.cpp` and the pages linked in the README. The manual itself
-stays outside the repository (`research/alesias-axe/`); high-resolution renders of its pages are
-in `research/alesias-axe/scan/` (render them again with `pdftoppm -r 300 -f <page> ...`; the
-CPU schematic is page 47 of the large scan). Marked **(verify)**: read from the drawing, still to be
-confirmed by a firmware trace or the voice schematic.
+Sources:
+- the service manual: CPU schematic 850313A, voice schematic 850314A, block diagrams
+  850321A/850322A;
+- the program EPROM, revision K, disassembled with [../tools/ax80dasm](../tools/ax80dasm);
+- MAME's `akaiax80.cpp`.
+
+The manual stays outside the repository (`research/alesias-axe/`). High-resolution renders are in
+`research/alesias-axe/scan/`; render them again with `pdftoppm -r 300 -f <page>`. In the large
+scan, page 47 is the CPU schematic and page 45 the voice schematic. Component values are read
+from that 300 dpi scan. Firmware addresses are rev K. **(open)** marks what is not settled yet.
 
 ## CPU board
 
 | Part | Role |
 |---|---|
-| IC1 µPD7811G-144 | key assigner: scans the keyboard (two contacts per key, velocity), reads wheels and pots on its A/D inputs (bend up/down/width, modulation, mod width, tune, parameter VR). Mask ROM only (PC5 high). |
-| IC2 µPD7811G-144 or -119-36 | "program / frequency table": runs the external EPROM IC4 (8 KB, revision I/K/L), MIDI (IC27/IC32 + PC900 opto), CVs, counters, display. |
-| IC4 µPD2764 | program EPROM, 0x4000-0x5FFF (mirrored to 0x6000). |
-| IC5, IC6 µPD446 | 2 KB RAM each, battery backed (CR2430): patches. |
-| IC7 74HC139, IC8 74LS138 | address decoder (A12-A15; A4-A6 for the I/O block). |
-| IC9 µPD8255 | "sound data": port A and B drive the D/A converter; port C (PC0-PC6) drives the global waveform switches on the voice board: HARD, SOFT, DCO1 saw, DCO1 pulse, DCO2 saw, DCO2 pulse, SUB. Port B also selects the octave range (with IC18/IC19). |
-| IC10 µPD8255, IC11 µPD8279 | fluorescent display and panel keys/LEDs. |
-| IC12 74LS373 + IC29/IC30 | latch the address A1-A6 and make STROBE for the voice board's sample-and-holds. |
-| IC13-15 TC4050 + resistor networks | the D/A converter: 16 buffered port lines into an R-2R ladder (20k/10k), output "VA". Effective resolution **(verify)**. |
-| IC16-19 | master clock: crystal X2 (6.5548 MHz; later 6.5536 MHz) with a 74LS00 oscillator, 74LS293 binary divider, NAND selection = the 16'/8'/4' range. |
-| IC20-25 µPD8253 x 6 | 18 counters. 16 make DCO1 and DCO2 of the 8 voices. IC25's other two (P1, P2) gate the clocks of the DCO1 and DCO2 groups (DCQ-1/DCQ-2 through IC17): probably pulse swallowing for fine tune and bend across all voices **(verify)**. |
+| IC1 µPD7811G-144 | Key assigner. It scans the keyboard (two contacts per key, for velocity) and reads the wheels and pots on its A/D inputs (bend up/down/width, modulation, mod width, tune, parameter VR). It runs from the mask ROM only (PC5 high). |
+| IC2 µPD7811G-144 or -119-36 | Runs the EPROM: MIDI (opto PC900), CVs, counters, display. |
+| IC4 µPD2764 | Program EPROM at 0x4000-0x5FFF. |
+| IC5, IC6 µPD446 | 2 KB RAM each, battery backed (CR2430). |
+| IC7 74HC139, IC8 74LS138 | Address decoder: 0x1000 counters/display/panel, 0x2000 sound PPI, 0x3000 strobe, 0x4000 EPROM, 0x8000/0xC000 RAM. |
+| IC9 µPD8255 "sound data" | Its A1 is wired to address line A9. |
+| IC10 µPD8255, IC11 µPD8279 | Display and panel. |
+| IC12 74LS373 + IC29/IC30 | Latch A1-A6 when IC9 is written. The STROBE pulse comes from a write to 0x3000. |
+| IC13-15 TC4050 + resistor networks | D/A converter: IC9 port A (low byte) and port B (high byte) through buffers into an R-2R ladder (20k/10k), 16 bits. Output "VA". How linear it really is, and its scale, is **(open)**. |
+| IC16-19 | Master clock: crystal X2 6.5548 MHz (later 6.5536 MHz) with a 74LS00 oscillator, 74LS293 divider, NAND selection by IC9 port B (16'/8'/4'). |
+| IC20-25 µPD8253 x 6 | 18 counters at 0x1000 + 0x10 * chip. |
 
-Per voice, the connectors P13/P14 carry three lines: DCO-1 and DCO-2 from the counters, and
-**GATE back from the voice board into a counter's gate input**. So hard sync does not reset an
-analog ramp only: the voice board restarts DCO2's counter from DCO1's edge.
+### How the firmware writes a control voltage
 
-MAME's map (main CPU): 8253s at 0x1000-0x105F, 8279 at 0x1060, 8255 IC10 at 0x1070, IC9 at
-0x2000/0x2200 (A9 wired to its A1), sample-and-hold steering at 0x3000, EPROM at 0x4000,
-RAM at 0x8000 and 0xC000. MAME has not wired any of it (no counter outputs, no ports, no D/A),
-and has no address map for IC1.
+```
+mov  ($2000 + 2*channel + 0x10*mux), HL   ; 16-bit value: L -> port A, H -> port B; A1-A6 latched
+mov  ($3000), A                           ; STROBE: the selected sample-and-hold follows VA
+```
 
-## Voice board
+So the sample-and-hold address is `(address >> 1) & 0x3F`. Bits A1-A3 are the multiplexer
+channel. Bits A4-A6 pick the multiplexer through a 74LS138 on the voice board, whose enable is
+STROBE.
 
-Per voice (IC1nn = voice 1; voices 2-8 are the same with IC2nn ... IC8nn):
+| mux (A4-A6) | IC | Channel | CV | Written at (rev K) |
+|---|---|---|---|---|
+| 0 | IC2 | voice 0-7 | DCO1 KB-CV (ramp slope) | 52C0, from the counter value through the table at 0x58F9 |
+| 1 | IC3 | voice 0-7 | DCO2 KB-CV | 531B |
+| 2 | IC4 | 0-4 | shared: PW, resonance, DCO1 level, DCO2 level, HPF | 51CC (ch 0), 4080-40A8 (ch 1-4) |
+| 3 | IC5 | voice 0-7 | VCA (envelope x velocity, with an offset of 0x0300) | 535E |
+| 4 | IC6 | voice 0-7 | VCF | 533F |
 
-1. **Two ramp generators** (NJM4558 + transistor TR101/TR102): the counter pulse resets an
-   integrator. Its slope comes from a per-voice CV ("KB-CV", one per DCO) so that the
-   amplitude stays constant over the keyboard. A trimmer sets the sawtooth gain of DCO1. DCO2's
-   gain trimmer sits on the shared VA buffer.
-2. **Slice**: a comparator turns each ramp into a pulse. The threshold is the pulse width CV.
-   Only DCO1 has PWM (the shared "PW" CV).
-3. **Wave forming** (CD4011): pulse on or off per DCO (global CTL lines). Saw on or off per DCO through
-   analog switches TR103/TR104 (global CTL lines).
-4. **Sync/cross-mod** (CD4011 IC103): HARD and SOFT switch how DCO1 feeds DCO2 (and the GATE
-   line back to the counter).
-5. **Sub oscillator** (CD4013): flip-flop on DCO1, one octave down, square. On or off by CTL.
-6. **CEM3372**: input A = DCO1 + sub, input B = DCO2 (each with its own mix-level CV) → 4-pole
-   low-pass (cutoff CV pin 15, resonance CV pin 10) → VCA (pin 13) → NJM4558 buffer.
+Which shared CV sits on which IC4 channel follows the voice schematic's wiring (X0 PW, X1
+resonance, X2 DCO1 level, X3 DCO2 level, X4 HPF). It still has to be matched against the
+firmware's variables **(open)**. The ROM table assigns voice n to channel n. On the board, voices
+are wired to channels in a different order, which only matters for per-voice tolerances.
 
-After the voices: the 8 voices are summed into a high-pass (BA6110 + TL082, CV "HPF") and go
-to the mono output.
+The firmware refreshes the CVs in its main loop. Envelopes, LFOs, key tracking and velocity are
+all computed there. They reach the voice as stepped values that droop a little between refreshes
+(TL082 followers, 0.01 µF hold caps).
 
-### Control voltages
+### Counters (DCOs)
 
-All voltages come from the single D/A output VA. The voltage passes a buffer (IC8 1/2) and five
-CD4051 multiplexers (IC2-IC6), whose address is the latched A1-A3 and whose enable is a 74LS138 on A4-A6,
-into TL082 sample-and-holds (IC8-IC26):
+The table at 0x5864 gives each voice its two counters (DCO1, DCO2), in order:
+- IC20 counters 0, 1, 2
+- IC21 counters 0, 1, 2
+- ...
+- IC25 counter 0
 
-| Multiplexer | CVs |
-|---|---|
-| IC2, IC3 (per voice) | KB-CV for DCO1 and DCO2 (16 S/H) |
-| IC5, IC6 (per voice) | VCF cutoff and VCA level (16 S/H) |
-| IC4 (shared) | PW, DCO1 level, DCO2 level, resonance, HPF (5 S/H) |
+So voice 0 = IC20 counters 0/1, voice 1 = IC20 counter 2 / IC21 counter 0, ..., voice 7 = IC24
+counter 2 / IC25 counter 0. The tables at 0x5877 and 0x588A hold the control words: mode 3
+(square wave), 16-bit binary. Pitch is a 16-bit divisor written low byte, then high byte, and
+the KB-CV follows it.
 
-The block diagram labels the per-voice and shared lines for VCF and HPF the other way round.
-The count of sample-and-holds (8 per voice CV, one per shared CV) supports the table
-**(verify on the voice schematic)**.
+IC25 counters 1 and 2 (P1, P2) gate the clocks of the DCO1 and DCO2 groups (DCQ-1, DCQ-2 via
+IC17). Their purpose (fine tune and bend by swallowing pulses?) is **(open)**.
 
-So **envelopes, LFOs, key tracking and velocity are all firmware.** They reach the voice as
-stepped values, refreshed at the rate at which the firmware cycles through 37 S/H channels,
-and they droop between refreshes. Pitch modulation (LFOs, envelope to DCO2, bend) changes the
-counter divisors, so it is quantised to the divisor steps.
+Each voice returns a **GATE** line to its DCO2 counter's gate input. In mode 3, a rising gate
+reloads the counter. So hard sync restarts DCO2's counter at DCO1's edge, not only its ramp.
+
+## Voice board (voice 1; voices 2-8 are the same, IC2nn-IC8nn)
+
+Per voice inputs: DCO-1, DCO-2 (counter squares), DCO-1 KB-CV, DCO-2 KB-CV, VCF, VCA. Output:
+GATE. Shared lines: HARD SYNC, SOFT SYNC, DCO1 saw on, DCO1 pulse on, DCO2 saw on, DCO2 pulse
+on, SUB on (IC9 port C, level-shifted to ±15 V by IC7 for the JFET switches), PW, DCO1 level,
+DCO2 level, resonance.
+
+1. **Ramp generators.** IC102 2/2 (DCO1) and IC101 2/2 (DCO2), NJM4558 integrators:
+   - The integrator capacitor is 0.001 µF (C104 for DCO2, C105 for DCO1).
+   - The charging current comes from the KB-CV through 62k (R104, R106).
+   - A PNP 2SA608 (TR101, TR102) discharges the capacitor. It is triggered through a small
+     differentiator from the counter edge: C106 0.0022 µF / C108 0.001 µF, DS448 diodes.
+   - DCO1's level is trimmed by VR102 47k ("sawtooth level", with R105 10k). DCO2's level is
+     trimmed on the shared VA buffer.
+2. **Slice.** IC102 1/2 (DCO1, threshold = PW) and IC101 1/2 (DCO2, fixed) turn the ramps into
+   pulses (R120 10k, R16/R117 5.1k, R122 100k, R123 51k).
+3. **Gating.** CD4011 IC104 switches the pulses on and off. JFETs 2SK30A (TR103, TR104,
+   R121 1M, R134/R136 240k) switch the saws.
+4. **Sync.** IC103 (CD4011) combines DCO1 with HARD/SOFT. Its output is GATE, back to the
+   counter (R101 100k, R111 10k, D103).
+5. **Sub oscillator.** CD4013 IC105: divides DCO1's pulse by two (square, one octave down).
+6. **Mixing into the CEM3372** (IC106):
+   - input A (pin 6) = DCO1 saw + pulse + sub;
+   - input B (pin 7) = DCO2 saw + pulse;
+   - mixing resistors R131/R132 15k, R135 47k, R130 330k, coupling 10 µF;
+   - level CVs on pins 5 and 8.
+7. **CEM3372 filter.**
+   - Capacitors C114, C115, C116 0.033 µF and C113 330 pF: ratio 100, as the datasheet says.
+   - Cutoff CV on pin 15: the VCF CV through 33k (R142, R143) with R144 30k, R145/R146 22k.
+   - Resonance CV on pin 10, through a network with VR101 100k "RESONANCE" (trim), R139
+     300k, R149 560k, R128 15k, R141 1k, and diodes GMA-01 D108/D109. The diodes probably limit
+     the resonance **(open)**.
+   - VCA CV on pin 13.
+8. **Output.** Pin 14 drives IC107 1/2 (NJM4558) as a current-to-voltage converter: R148 47k,
+   C121 22 pF.
+
+## Output stage (shared)
+
+1. The 8 voices are summed through 10k each (R16 per voice) into IC27 1/2 (TL082, 10k / 22 pF).
+2. The **high-pass** is BA6110 IC28, an OTA:
+   - Its series capacitor is C38 0.0033 µF, with R23/R24 1k and R25 100k.
+   - Its bias current comes from the HPF CV through PNP TR1 (2SA608, R20 24k, R21 620k,
+     C47 10 µF, so the CV is smoothed).
+3. Then the IC27 2/2 buffer, 10 µF and 220 Ω to the mono output.
 
 ## ROM revisions
 
 | EPROM | CEM3372 | Note |
 |---|---|---|
 | I | B | lot 8425/8427 (manual) |
-| K | C | MAME's default |
+| K | C | MAME's default; analysed here |
 | L | D | |
 
-The firmware scales its CVs to the chip revision. The differences are said to be small.
-Bob Grieb's I2/K2/L2 update (tauntek, sold with untergeek) is licensed and not ours to use or
-ship. The factory RAM presets of I and K/L are on his page as SysEx in the update's format.
+The firmware scales its CVs to the chip revision; the differences are said to be small. Bob
+Grieb's I2/K2/L2 update (tauntek, sold through untergeek) is licensed, so it is not ours to use or
+ship. The factory RAM presets of I and K/L are on his page as SysEx, in the update's format.
+The mask ROM (4 KB) is the same in both CPUs. Its vectors jump into the EPROM at 0x4008, 0x4010, ...

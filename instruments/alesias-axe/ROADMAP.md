@@ -8,11 +8,13 @@ Ostrich instruments.
 
 Each phase ends with a check that can fail.
 
-1. **Hardware map** (started): [analysis/HARDWARE.md](analysis/HARDWARE.md). Still open:
-   - the address decoding of the I/O block;
-   - the D/A converter's resolution and scale;
-   - which multiplexer channel carries which CV;
-   - the component values of one voice, from the high-resolution voice schematic.
+1. **Hardware map** (done 14.11.2026): [analysis/HARDWARE.md](analysis/HARDWARE.md).
+   - Settled: I/O addresses, the CV path (16-bit D/A, S/H address, strobe), the multiplexer
+     and counter assignment, the component values of one voice.
+   - Left for the trace in phase 2 (marked "open" there):
+     - the D/A scale;
+     - the order of the shared CVs;
+     - what IC25's counters 1/2 do.
 2. **Firmware core, no sound.** The machine is built from MAME's devices: µPD7811 x2, 8253 x6,
    8255 x2, 8279, the CPU latch between them, and the S/H bank as 40 registers. It runs without
    the MAME framework, like Ostrich 220's core (`plugin/compat/emu.h`), copied and adapted.
