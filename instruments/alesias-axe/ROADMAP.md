@@ -25,18 +25,38 @@ Each phase ends with a check that can fail.
    - Left:
      - the key matrix and wheels (IC1 reads "no key" now);
      - an 8279 model for the panel and display;
-     - the bit order of the waveform switches;
-     - the D/A scale and the shared-CV order;
-     - IC25 counters 1/2;
      - real-time safety (the core allocates per event);
      - MAME's source comes from the Ostrich checkout on kk2 (`MAME=`), not from this
        repository yet.
-3. **Voice model, offline.** Turn the trace into sound: counters → ramps → slice/sync/sub →
-   CEM3372 (start from MAME's model) → VCA → sum → HPF.
-   - A renderer like `logan_render` (score in, WAV out).
-   - Check: static waveforms against the publicsamples recordings.
+   - Settled in phase 3: the waveform-switch bits, the octave clock (IC2 port B), the
+     shared-CV order, IC25 counters 1/2 (unused). MIDI reception was rewritten: the old
+     line model lost about one byte in five.
+3. **Voice model, offline** (first version 14.11.2026). `voice/` (AX80Voices) turns the
+   core's events into sound:
+   - Path: counters → ramps → slice / sub / hard sync → switches → CEM3372 (mixer VCAs,
+     4-pole ZDF low-pass, linear VCA) → sum → BA6110 high-pass.
+   - Runs at 4x the output rate, with polyBLEP edges.
+   - Not ported from MAME: the CEM3372 model is not in our MAME fork.
+   - `tools/ax80_render` renders a score to WAV (about 10x real time with the firmware).
+   - All 32 factory presets render; a first listening file is in
+     `work/alesias-axe/phase3/`.
+   - Check still open: static waveforms against the publicsamples recordings. Their audio is
+     a separate download, about 1.5 GB, which needs the owner's OK.
+   - Guesses, collected in `Tuning`: mixer taper and drive, ramp and sub levels, filter base
+     frequency and resonance range, HPF range.
+   - Soft sync is not modelled yet (it plays as hard sync).
 4. **Plugin.** DPF like the Ostrich instruments: CLAP and VST3, Windows and Linux, standalone.
-   Core and voice run in real time. A panel with the display and the parameter keys.
+   Core and voice run in real time.
+   - Panel (owner, 14.11.2026): not a 1:1 copy. The AX-80 shows each parameter as a bar
+     graph and sets the selected one with a knob. That maps well onto vertical faders, one
+     per parameter, whose look can be refined later.
+   - Patches: stock firmware has no SysEx, and the I2/K2/L2 update is not ours to use.
+     - The plugin state holds the battery-RAM image, which has all 64 user programs.
+       Single programs can be read and written there directly (45 bytes at
+       0xB800 + 45 x n).
+     - The cassette interface could later load and save patch files, and maybe original tape
+       dumps (WAV). The bits could be taken before they become audio. Owner's idea, to be
+       checked when the plugin exists.
 5. **Tuning by ear.** A/B files against demos of factory presets and the publicsamples set. The
    owner's own recordings from the 1980s are for listening only, not for measuring.
 

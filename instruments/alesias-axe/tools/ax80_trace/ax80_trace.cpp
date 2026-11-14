@@ -5,7 +5,7 @@
 //   ax80_trace <mask.bin> <program.ic4> <score.txt> <seconds> [out.csv] [nvram.bin]
 //
 // score.txt: one MIDI message per line, "<time_s> <hex bytes...>", '#' starts a comment,
-// e.g. "1.0 90 3c 64".  out.csv: time,kind,index,value (kind: cv, ctr, mode, wave, port, kdc).
+// e.g. "1.0 90 3c 64".  out.csv: time,kind,index,value (kind: cv, ctr, mode, wave, port, kdc, clock).
 // nvram.bin (4 KB): loaded before power-on if it exists, written back at the end.
 
 #include "ax80_core.h"
@@ -64,7 +64,7 @@ int main(int argc, char **argv)
 	FILE *out = argc > 5 ? std::fopen(argv[5], "w") : stdout;
 	if (!out) { std::perror(argv[5]); return 1; }
 	std::fprintf(out, "time,kind,index,value\n");
-	static const char *kinds[] = { "cv", "ctr", "mode", "wave", "port", "kdc" };
+	static const char *kinds[] = { "cv", "ctr", "mode", "wave", "port", "kdc", "clock" };
 	core.set_event_sink([out](const alesias::Event &e) {
 		std::fprintf(out, "%.6f,%s,%u,%u\n", e.time, kinds[e.kind], unsigned(e.index), unsigned(e.value));
 	});

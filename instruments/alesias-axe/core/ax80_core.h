@@ -45,6 +45,8 @@ struct Event
 		WAVE_SWITCH,///< IC9 port C (HARD, SOFT, DCO1 saw/pulse, DCO2 saw/pulse, SUB)
 		PORT,       ///< index = 0x1070..0x1073 (IC10) or 0x2200/0x2201 (IC9 C/ctl), value = byte
 		KDC,        ///< 8279 write, index = A0, value = byte
+		CLOCK,      ///< IC2 port B: DCO clock select, one-hot (bits 0-2 DCO1, 4-6 DCO2;
+		            ///< bit 0/4 = master/2 (4'), 1/5 = /4 (8'), 2/6 = /8 (16'))
 	};
 	double   time;      ///< seconds since power-on
 	Kind     kind;
@@ -71,8 +73,8 @@ public:
 
 	void power_on();
 
-	/// Queue a MIDI byte to arrive at `time` (seconds); bytes are serialised at 31250 baud,
-	/// each starting no earlier than the previous one ends.
+	/// Queue a MIDI byte to arrive at `time` (seconds).  Bytes arrive in order, one per
+	/// 384 us at most (the receiver's 8N2 frame, see ax80_core.cpp).
 	void midi_in(double time, uint8_t byte);
 
 	/// Run the machine until `time` (seconds since power-on).

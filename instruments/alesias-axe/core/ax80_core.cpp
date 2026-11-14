@@ -41,12 +41,15 @@ struct pit8253
 	u16 value[3] = {};
 };
 
-constexpr double kMidiBitSeconds = 1.0 / 31250.0;
-// The firmware sets the UART to 8 data bits and TWO stop bits (SML 0xCF).  MIDI sends one.
-// MAME's receiver counts all eleven bit times before it looks for the next start bit, so
-// back-to-back bytes slip by one bit each; the real chip resynchronises on the start bit.
-// Spacing the bytes by one idle bit (32 us) gives the same result as the hardware.
-constexpr int kMidiFrameBits = 11;
+// MIDI (31250 baud).  MAME's receiver samples RXD once per bit time (with this firmware's
+// settings) and calls rxd_func() exactly once per sample.  It takes a byte as: one sample
+// that sees the start bit (the 1 -> 0 change), then eleven more for 8N2: eight data bits,
+// two stop bits, and one more that must be 1 (measured: with a second start sample every
+// byte arrived shifted left by one).  The real chip samples 64 times per bit and finds the
+// middle of the start bit; MAME does not.  So rxd() does not model the line in time: each
+// call returns the next sample of that sequence (12 per byte, 384 us), which is exact for
+// every phase of the CPU clock.  Bytes wait in the queue until their time has come.
+constexpr int kMidiSamplesPerByte = 12;
 
 } // namespace
 
@@ -89,7 +92,8 @@ struct AX80Core::Impl
 	// --- MIDI in ---------------------------------------------------------------------------
 	struct midi_byte { double start; u8 data; };
 	std::deque<midi_byte> midi;
-	double midi_free_at = 0.0;
+	int rx_bit = -1;                       // -1: line idle; else the next sample of rx_byte
+	u8  rx_byte = 0;
 
 	std::function<void(const Event &)> sink;
 	std::function<void(const char *)> log_sink;
@@ -108,7 +112,7 @@ struct AX80Core::Impl
 	void io_w(offs_t a, u8 d);
 	void pit_w(int chip, int reg, u8 d);
 	void ic9_w(offs_t a, u8 d);
-	int  rxd() const;
+	int  rxd();
 };
 
 void AX80Core::Impl::note(const char *fmt, ...)
@@ -291,19 +295,21 @@ void AX80Core::Impl::pit_w(int chip, int reg, u8 d)
     MIDI: the line level at RXD, from the queued bytes
 ***************************************************************************************/
 
-int AX80Core::Impl::rxd() const
+int AX80Core::Impl::rxd()
 {
-	const double t = maincpu.cycles_to_attotime(maincpu.total_cycles()).as_double();
-	for (const midi_byte &b : midi)
+	if (rx_bit < 0)
 	{
-		if (t < b.start) return 1;
-		const int bit = int((t - b.start) / kMidiBitSeconds);
-		if (bit >= 10) continue;
-		if (bit == 0) return 0;              // start bit
-		if (bit == 9) return 1;              // stop bit
-		return (b.data >> (bit - 1)) & 1;
+		if (midi.empty() || midi.front().start > time())
+			return 1;
+		rx_byte = midi.front().data;
+		midi.pop_front();
+		rx_bit = 0;
+		return 0;                            // the sample that detects the start bit
 	}
-	return 1;
+	const int b = rx_bit++;
+	if (b < 8) return (rx_byte >> b) & 1;    // data, LSB first
+	if (b == kMidiSamplesPerByte - 2) rx_bit = -1;
+	return 1;                                // stop bits and one idle sample
 }
 
 
@@ -321,6 +327,8 @@ void AX80Core::Impl::wire()
 	maincpu.pa_out_cb().set([this](u8 d) {
 		subcpu.set_line(INPUT_LINE_NMI, BIT(d, 7) ? CLEAR_LINE : ASSERT_LINE);
 	});
+	// Port B selects the clock of each DCO group (octave), see Event::CLOCK.
+	maincpu.pb_out_cb().set([this](u8 d) { emit(Event::CLOCK, 0, d); });
 	maincpu.rxd_func().set([this]() { return rxd(); });
 	// IC2's A/D: the jack board (tape, memory protect, sustain, program up) as measured
 	// with nothing plugged in (schematic voltages: AN3, AN4 4.5 V, AN7 2.2 V).
@@ -398,9 +406,9 @@ void AX80Core::power_on()
 
 void AX80Core::midi_in(double time, uint8_t byte)
 {
-	const double start = std::max(time, m->midi_free_at);
+	// Keep the queue in time order: a byte never arrives before the one queued before it.
+	const double start = m->midi.empty() ? time : std::max(time, m->midi.back().start);
 	m->midi.push_back({ start, byte });
-	m->midi_free_at = start + kMidiFrameBits * kMidiBitSeconds;
 }
 
 double AX80Core::now() const { return m->time(); }
@@ -435,11 +443,6 @@ void AX80Core::run_until(double time)
 			}
 		}
 		s.machine.scheduler().advance_to(target);
-
-		// Drop MIDI bytes that are completely sent.
-		const double tn = s.time();
-		while (!s.midi.empty() && s.midi.front().start + kMidiFrameBits * kMidiBitSeconds < tn - 0.001)
-			s.midi.pop_front();
 	}
 }
 

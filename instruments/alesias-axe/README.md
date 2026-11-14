@@ -3,19 +3,23 @@
 Planned emulation of the Akai AX-80 (1984, 8 voices) as a plugin. Part of
 [LOGAN Interplanetary](../../README.md). Until 14.11.2026 the research ran as "Logans AX".
 
-Status (14.11.2026): no sound yet. The original firmware runs in `core/` and plays MIDI. Its
-CVs and counter values can be traced with `tools/ax80_trace` (phase 2 of
-[ROADMAP.md](ROADMAP.md)). The user supplies the ROMs (MAME's `ax80.zip`); none are in the
+Status (14.11.2026): first sound, offline. The original firmware runs in `core/` and plays
+MIDI. `voice/` models the analog voices. `tools/ax80_trace` writes what the firmware sends
+to the voices as CSV, and `tools/ax80_render` writes a WAV. The analog values are still
+first guesses ([ROADMAP.md](ROADMAP.md), phase 3). The user supplies the ROMs (MAME's `ax80.zip`); none are in the
 repository. The research (service manual, schematics, links, notes) is kept outside the
 repository in `research/alesias-axe/` of the umbrella folder; `HIER_STARTEN.md` there is the
 starting point.
 
-Build and trace (Linux, on the build host):
+Build, trace and render (Linux, on the build host):
 
 ```
 MAME=<path to a MAME source tree> bash tools/build_core.sh
 build-core/ax80_trace mask.bin ax-80k.ic4 score.txt 3 out.csv
+build-core/ax80_render mask.bin ax-80k.ic4 score.txt 3 out.wav
 ```
+
+`AX80_TUNE="mixerDrive=2,resMax=4"` overrides the analog guesses in `voice/ax80_voice.h`.
 
 A score line is `<seconds> <hex MIDI bytes>`, e.g. `1.0 90 3c 64`. Programs 00-1F are the 32
 factory presets in the EPROM. Stock firmware ignores SysEx.

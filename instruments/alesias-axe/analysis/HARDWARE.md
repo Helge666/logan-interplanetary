@@ -24,7 +24,7 @@ from that 300 dpi scan. Firmware addresses are rev K. **(open)** marks what is n
 | IC10 µPD8255, IC11 µPD8279 | Display and panel. |
 | IC12 74LS373 + IC29/IC30 | Latch A1-A6 when IC9 is written. The STROBE pulse comes from a write to 0x3000. |
 | IC13-15 TC4050 + resistor networks | D/A converter: IC9 port A (low byte) and port B (high byte) through buffers into an R-2R ladder (20k/10k), 16 bits. Output "VA". How linear it really is, and its scale, is **(open)**. |
-| IC16-19 | Master clock: crystal X2 6.5548 MHz (later 6.5536 MHz) with a 74LS00 oscillator, 74LS293 divider, NAND selection by IC9 port B (16'/8'/4'). |
+| IC16-19 | Master clock: crystal X2 6.5548 MHz (later 6.5536 MHz) with a 74LS00 oscillator (IC17), 74LS293 divider (IC16). IC18/IC19 (74LS03) pick one tap per DCO group, one-hot from **IC2's own port B**: PB0-2 for DCO1, PB4-6 for DCO2 (bit 0 = /2 = 4', bit 1 = /4 = 8', bit 2 = /8 = 16'). The octave is this clock, not the divisor. |
 | IC20-25 µPD8253 x 6 | 18 counters at 0x1000 + 0x10 * chip. |
 
 ### How the firmware writes a control voltage
@@ -40,7 +40,7 @@ STROBE.
 
 | mux (A4-A6) | IC | Channel | CV | Written at (rev K) |
 |---|---|---|---|---|
-| 0 | IC2 | voice 0-7 | DCO1 KB-CV (ramp slope) | 52C0, from the counter value through the table at 0x58F9 |
+| 0 | IC2 | voice 0-7 | DCO1 KB-CV (ramp slope), linear in the DCO frequency: C4 at 8' is 2090, so full scale is about 8.2 kHz | 52C0, from the counter value through the table at 0x58F9 |
 | 1 | IC3 | voice 0-7 | DCO2 KB-CV | 531B |
 | 2 | IC4 | 0-4 | shared: PW, resonance, DCO1 level, DCO2 level, HPF | 51CC (ch 0), 4080-40A8 (ch 1-4) |
 | 3 | IC5 | voice 0-7 | VCA (envelope x velocity, with an offset of 0x0300) | 535E |
@@ -69,7 +69,9 @@ counter 2 / IC25 counter 0. The tables at 0x5877 and 0x588A hold the control wor
 the KB-CV follows it.
 
 IC25 counters 1 and 2 (P1, P2) gate the clocks of the DCO1 and DCO2 groups (DCQ-1, DCQ-2 via
-IC17). Their purpose (fine tune and bend by swallowing pulses?) is **(open)**.
+IC17). The firmware sets them to mode 3 at boot and never loads a count, so their outputs
+stay high and the clocks pass. What they were meant for is **(open)**; it does not matter for
+the sound.
 
 Each voice returns a **GATE** line to its DCO2 counter's gate input. In mode 3, a rising gate
 reloads the counter. So hard sync restarts DCO2's counter at DCO1's edge, not only its ramp.
@@ -84,9 +86,11 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
   - The main loop's parser at 0x4936 dispatches on the status nibble (table at 0x4974).
   - Note on is 0x54CF, note off is 0x569C. The receive channel is at 0xFF26 (0 = channel 1).
 - **UART.** The firmware sets 8 data bits and *two* stop bits (SML 0xCF, ×64, clock from the
-  timer flip-flop). MIDI sends one stop bit. MAME's receiver waits for all eleven bit times, so
-  back-to-back bytes would slip. The real chip resynchronises on the next start bit. The core
-  spaces incoming bytes by eleven bit times, which gives the same result.
+  timer flip-flop). MAME's receiver samples once per bit time, not 64 times, and takes a byte
+  as one start sample plus eleven more. A time-based model of the line lost about one byte in
+  five, depending on the clock phase. The core therefore feeds the receiver sample by sample
+  (`rxd()` in core/ax80_core.cpp): 12 samples per byte, 384 µs, exact at every phase. A note
+  on now arrives at every one of 120 tested phases.
 - **Programs.** 0x4AE5 copies program `VV:00` (45 bytes) into the edit buffer at 0xC342.
   - Programs 0x00-0x1F are the 32 factory presets in the EPROM at 0x5A60.
   - Programs 0x20-0x5F are the 64 user programs in battery RAM at 0xB800-0xC33F, which is IC5
@@ -97,10 +101,25 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
   The RAM preset `.syx` files need the I2/K2/L2 update. Patches therefore come from the factory
   ROM, or from a battery-RAM image.
 - **Waveform switches.** IC9 port C is written at 0x4BD4 when a program is loaded, and not
-  while notes play.
-  - Values seen: program 00 gives 0x00, 05 gives 0x09, 10 gives 0x19.
-  - Which bit is which switch (HARD, SOFT, DCO1 saw/pulse, DCO2 saw/pulse, SUB) is **(open)**.
-    It can be read from the patch bytes against the port value.
+  while notes play. The parameter handlers give the bits:
+  - DCO1 waveform (0x4BC3): value 0-3, port bits 2/3 = (value << 2) XOR 0x04. That reads
+    as off / A / B / A+B if bit 2 is active low. The JFET saw switch is plausibly the
+    active-low one, so the model takes bit 2 low = saw on and bit 3 = pulse on.
+  - DCO2 waveform (0x4C15): the same on bits 4/5.
+  - Sub (0x4BE5): bit 6 is set when the value is 0, so bit 6 high = sub off.
+  - Sync (0x4C27, table at 0x4C3D): value 0 gives 0, value 1 gives bits 0+1, value 2 gives
+    bit 0 only. So bit 0 = sync on, and bit 1 tells the two kinds apart. Which kind is HARD
+    is **(open)**; the model treats both as hard sync for now.
+  - Factory presets use 0x00-0x7C; every value fits this reading.
+- **Octave.** The DCO1 divisor for C4 is 6286 in every factory preset; the octave is the
+  clock select on IC2 port B (see IC16-19), written at 0x4BB1 (DCO1, table 0x4BB7) and 0x4E45
+  (DCO2). The DCO2 divisor carries its interval and detune.
+- **Shared CVs (mux 2).** Ranges over the 32 factory presets fit the schematic order:
+  - ch 0 = PW: 0 = square, up to 57343 (narrow), moved by LFO and envelope;
+  - ch 1 = resonance, ch 2 = DCO1 level (mostly 65535), ch 3 = DCO2 level;
+  - ch 4 = HPF: 0 in most presets, 65535 in preset 04.
+- **VCF tracking.** With the keys at C3/C4/C5 the VCF word rises by at most 6120 per octave
+  (presets 0x15, 0x16). Taken as 100 % tracking, the full word spans 10.7 octaves.
 - **Refresh.**
   - The per-voice CVs (mux 0, 1, 3, 4) are refreshed about every 15 ms (66 Hz).
   - The shared CVs (mux 2) are refreshed about every 7.5 ms (132 Hz).
