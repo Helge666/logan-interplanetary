@@ -1,0 +1,28 @@
+# Each instrument has its own .gitignore as well.
+
+# Build output
+build/
+deploy/
+out/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+
+# Local tools and Claude settings
+.claude/
+__pycache__/
+*.pyc
+
+# Never in the repository: manufacturer data, recordings, third-party binaries
+*.wav
+*.mp3
+*.flac
+*.pdf
+*.dll
+*.syx
+*.npy
+*.log
+
+# Affinity lock files (open documents)
+*~lock~
