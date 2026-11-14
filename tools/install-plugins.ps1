@@ -23,6 +23,7 @@ $Vst3Dir = Join-Path $ProgramFiles "Common Files\VST3"
 # Names an instrument's VST3 had before; their links or copies are removed.
 $Retired = @{
     "string-theory-2" = @("Logan Runs.vst3")
+    "acacias-axe" = @("AlesiasAxe.vst3")
 }
 
 # ---- the link step: "link`t<path>`t<target>" or "remove`t<path>" per line ------------------

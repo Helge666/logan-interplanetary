@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Alesia's Axe -- the Akai AX-80 as a plugin.  The DSP half: ROMs, the machine (AX80Core
+// Acacia's Axe -- the Akai AX-80 as a plugin.  The DSP half: ROMs, the machine (AX80Core
 // runs the unit's firmware, AX80Voices models the analog voices), MIDI in, the faders into
 // the firmware, the panel out to the UI, the battery RAM and the edit buffer into the
 // host's session.
@@ -46,8 +46,8 @@ using ostrich::upath;
 using ostrich::readFile;
 using ostrich::writeFile;
 
-constexpr const char *kFolderName = "LOGAN Interplanetary/Alesias Axe";
-std::vector<fs::path> romDirs() { return ostrich::romDirs("ALESIAS_AXE_ROMS", { kFolderName }); }
+constexpr const char *kFolderName = "LOGAN Interplanetary/Acacias Axe";
+std::vector<fs::path> romDirs() { return ostrich::romDirs("ACACIAS_AXE_ROMS", { kFolderName }); }
 std::vector<fs::path> installDirs() { return ostrich::installDirs(kFolderName); }
 
 // ---- the ROM images, by CRC32 (MAME's akaiax80.cpp lists them) --------------------------
@@ -339,10 +339,10 @@ public:
 	}
 
 protected:
-	const char *getLabel() const override { return "AlesiasAxe"; }
+	const char *getLabel() const override { return "AcaciasAxe"; }
 	const char *getMaker() const override { return "LOGAN Interplanetary"; }
 	const char *getLicense() const override { return "GPL-3.0-or-later"; }
-	const char *getHomePage() const override { return "https://github.com/Helge666/logan-interplanetary/tree/main/instruments/alesias-axe"; }
+	const char *getHomePage() const override { return "https://github.com/Helge666/logan-interplanetary/tree/main/instruments/acacias-axe"; }
 	uint32_t getVersion() const override { return d_version(0, 1, 0); }
 	int64_t getUniqueId() const override { return d_cconst('L', 'A', 'x', '8'); }
 	const char *getDescription() const override
@@ -759,7 +759,7 @@ private:
 			m_status = s;
 			m_statusPending.store(true);
 		}
-		d_stdout("Alesia's Axe: %s", s.c_str());
+		d_stdout("Acacia's Axe: %s", s.c_str());
 	}
 
 	// ---- booting, on the worker thread -----------------------------------------------

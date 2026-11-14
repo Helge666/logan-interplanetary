@@ -1,7 +1,9 @@
-# Alesia's Axe
+# Acacia's Axe
 
 Emulation of the Akai AX-80 (1984, 8 voices) as a plugin (VST3, CLAP, standalone). Part of
-[LOGAN Interplanetary](../../README.md). Until 14.11.2026 the research ran as "Logans AX".
+[LOGAN Interplanetary](../../README.md). Until 14.11.2026 the research ran as "Logans AX", and
+the first plugin build of that day was named "Alesia's Axe"; the code's namespace `alesias`
+and some file names still carry that name.
 
 Status (14.11.2026): first plugin build, not yet tried in a DAW. The original firmware runs in
 `core/` and plays MIDI. `voice/` models the analog voices. `plugin/` is the DPF plugin: one
@@ -9,21 +11,21 @@ fader per program parameter, working the unit's own edit mode. `tools/ax80_trace
 what the firmware sends to the voices as CSV, and `tools/ax80_render` writes a WAV. Some
 analog values are still guesses ([ROADMAP.md](ROADMAP.md), phases 3-5). The user supplies the ROMs (MAME's `ax80.zip`); none are in the
 repository. The research (service manual, schematics, links, notes) is kept outside the
-repository in `research/alesias-axe/` of the umbrella folder; `HIER_STARTEN.md` there is the
+repository in `research/acacias-axe/` of the umbrella folder; `HIER_STARTEN.md` there is the
 starting point.
 
 Build the plugin (on the build host; DPF is the submodule `third_party/dpf`):
 
 ```
 cd plugin
-make          # Linux: bin/AlesiasAxe.vst3, .clap, standalone
+make          # Linux: bin/AcaciasAxe.vst3, .clap, standalone
 make win      # Windows, cross-compiled with mingw-w64: bin-win/
 ```
 
 On Windows, copy `bin-win/*` to `deploy/` and run `tools\install-plugins.ps1` once (it links
 the VST3 into Common Files). The plugin looks for MAME's `ax80.zip` (or the loose images) in
-`%PROGRAMDATA%\LOGAN Interplanetary\Alesias Axe\roms`, the other folders its status line
-names, or `$ALESIAS_AXE_ROMS`; CHOOSE FILE on the panel copies them there.
+`%PROGRAMDATA%\LOGAN Interplanetary\Acacias Axe\roms`, the other folders its status line
+names, or `$ACACIAS_AXE_ROMS`; CHOOSE FILE on the panel copies them there.
 
 Build, trace and render the core alone (Linux; the MAME sources it needs are in `core/mame/`):
 

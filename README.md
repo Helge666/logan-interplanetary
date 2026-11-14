@@ -7,7 +7,7 @@ Non-commercial fan projects, not affiliated with any manufacturer.
 | Instrument | What it emulates | Folder |
 |---|---|---|
 | String Theory II | Hohner/Logan String Melody II string machine | [instruments/string-theory-2](instruments/string-theory-2) |
-| Alesia's Axe | Akai AX-80 polysynth (first plugin build) | [instruments/alesias-axe](instruments/alesias-axe) |
+| Acacia's Axe | Akai AX-80 polysynth (first plugin build) | [instruments/acacias-axe](instruments/acacias-axe) |
 
 Its sibling for instruments that run the unit's own firmware is
 [Ostrich != Emu](https://github.com/Helge666/ostrich-not-emu). Both use the same DPF fork

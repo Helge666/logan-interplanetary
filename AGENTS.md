@@ -10,7 +10,7 @@ what is particular to it. Read this file first, then the instrument's.
 | Folder | Instrument |
 |---|---|
 | `instruments/string-theory-2` | String Theory II: Hohner/Logan String Melody II (JUCE 8, CMake), formerly "Logan Runs" |
-| `instruments/alesias-axe` | Alesia's Axe: Akai AX-80 (DPF, Make; firmware + analog model) |
+| `instruments/acacias-axe` | Acacia's Axe: Akai AX-80 (DPF, Make; firmware + analog model) |
 | `tools/` | scripts for all instruments |
 | `shared/` | DPF building blocks and the CLAP render tool, copied from Ostrich |
 | `third_party/dpf` | the DPF fork, tag `logan-2` (submodule) |

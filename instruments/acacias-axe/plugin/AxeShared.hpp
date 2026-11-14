@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Alesia's Axe -- what the DSP and the UI agree on: parameter indices, the program
+// Acacia's Axe -- what the DSP and the UI agree on: parameter indices, the program
 // parameters' names and ranges, state keys, and the panel blob.
 
 #ifndef ALESIAS_AXE_SHARED_HPP

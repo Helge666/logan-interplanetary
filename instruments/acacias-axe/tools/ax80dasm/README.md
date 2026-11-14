@@ -12,4 +12,4 @@ nice -n 19 g++ -std=c++20 -O1 -I. -I$M/src/osd -I$M/src/lib/util -I$M/src/device
 
 Use: `ax80dasm ax-80k.ic4 4000 > k.asm` (EPROM at 0x4000), `ax80dasm mask.bin 0000` (mask ROM).
 The images and listings stay outside the repository
-(`/data/coding/Logan-Interplanetary/work/alesias-axe/dasm/`).
+(`/data/coding/Logan-Interplanetary/work/acacias-axe/dasm/`).

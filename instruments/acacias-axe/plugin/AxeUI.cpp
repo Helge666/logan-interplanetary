@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Alesia's Axe -- the panel.  The AX-80 shows each parameter as a bar of fluorescent
+// Acacia's Axe -- the panel.  The AX-80 shows each parameter as a bar of fluorescent
 // segments, picked with a key and set with one data knob; here every parameter is a fader
 // of its own whose slot is such a bar.  The faders move the firmware's own edit mode
 // (AxePlugin.cpp), and follow what the firmware has: another program moves them all.
@@ -429,7 +429,7 @@ private:
 		textAlign(ALIGN_LEFT | ALIGN_BASELINE);
 		fillColor(kInk);
 		fontSize(26);
-		text(22, 44, "ALESIA'S AXE", nullptr);
+		text(22, 44, "ACACIA'S AXE", nullptr);
 		fontSize(10);
 		fillColor(kInkDim);
 		text(24, 60, "8-VOICE PROGRAMMABLE POLYPHONIC  \xc2\xb7  AX-80 EMULATION", nullptr);
@@ -707,7 +707,7 @@ private:
 		textLineHeight(1.4f);
 		fillColor(kInk);
 		textBox(b.x + 30, b.y + 66, b.w - 60,
-			"Alesia's Axe runs the AX-80's own firmware and needs dumps of its two chips: the CPU "
+			"Acacia's Axe runs the AX-80's own firmware and needs dumps of its two chips: the CPU "
 			"mask ROM and the program EPROM (revision I, K or L) -- MAME's ax80.zip has both. "
 			"Click CHOOSE FILE and pick the zip or one of the images: the rest of that folder is "
 			"searched too, by contents, not names, and copied to the plugin's ROM folder.", nullptr);
@@ -765,7 +765,7 @@ private:
 	Clock::time_point m_romAskedAt {};
 
 	ostrich::PanelSize m_size { *this, kW, kH };
-	ostrich::StandaloneBar m_bar { *this, "LOGAN Interplanetary/Alesias Axe", kBarY, kW };
+	ostrich::StandaloneBar m_bar { *this, "LOGAN Interplanetary/Acacias Axe", kBarY, kW };
 	ProgramList m_programList { *this };
 	WriteList m_writeList { *this };
 

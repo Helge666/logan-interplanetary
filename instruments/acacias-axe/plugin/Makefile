@@ -1,14 +1,14 @@
 #!/usr/bin/make -f
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Alesia's Axe, the AX-80 plugin.  DPF is the repository's submodule third_party/dpf, our
+# Acacia's Axe, the AX-80 plugin.  DPF is the repository's submodule third_party/dpf, our
 # fork Helge666/DPF; the core and the voice model are built by ../tools/build_core.sh into a
 # static library.
 #
 #   make          Linux: VST3, CLAP, standalone (JACK)
 #   make win      Windows, cross-compiled with mingw-w64: VST3, CLAP, standalone
 
-NAME = AlesiasAxe
+NAME = AcaciasAxe
 
 FILES_DSP = AxePlugin.cpp MidiInput.cpp
 FILES_UI  = AxeUI.cpp

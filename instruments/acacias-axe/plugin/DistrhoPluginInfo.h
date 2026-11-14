@@ -3,12 +3,12 @@
 #ifndef DISTRHO_PLUGIN_INFO_H_INCLUDED
 #define DISTRHO_PLUGIN_INFO_H_INCLUDED
 
-// Alesia's Axe.  The IDs below find the plugin in saved projects: never change them
+// Acacia's Axe.  The IDs below find the plugin in saved projects: never change them
 // (AGENTS.md).  LgIp is the maker code of all LOGAN Interplanetary plugins.
 #define DISTRHO_PLUGIN_BRAND   "LOGAN Interplanetary"
-#define DISTRHO_PLUGIN_NAME    "Alesia's Axe"
-#define DISTRHO_PLUGIN_URI     "urn:logan-interplanetary:alesias-axe"
-#define DISTRHO_PLUGIN_CLAP_ID "de.logan-interplanetary.alesias-axe"
+#define DISTRHO_PLUGIN_NAME    "Acacia's Axe"
+#define DISTRHO_PLUGIN_URI     "urn:logan-interplanetary:acacias-axe"
+#define DISTRHO_PLUGIN_CLAP_ID "de.logan-interplanetary.acacias-axe"
 
 #define DISTRHO_PLUGIN_BRAND_ID  LgIp
 #define DISTRHO_PLUGIN_UNIQUE_ID LAx8

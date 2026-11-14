@@ -6,8 +6,8 @@ Sources:
 - the program EPROM, revision K, disassembled with [../tools/ax80dasm](../tools/ax80dasm);
 - MAME's `akaiax80.cpp`.
 
-The manual stays outside the repository (`research/alesias-axe/`). High-resolution renders are in
-`research/alesias-axe/scan/`; render them again with `pdftoppm -r 300 -f <page>`. In the large
+The manual stays outside the repository (`research/acacias-axe/`). High-resolution renders are in
+`research/acacias-axe/scan/`; render them again with `pdftoppm -r 300 -f <page>`. In the large
 scan, page 47 is the CPU schematic and page 45 the voice schematic. Component values are read
 from that 300 dpi scan. Firmware addresses are rev K. **(open)** marks what is not settled yet.
 

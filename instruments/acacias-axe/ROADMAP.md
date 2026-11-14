@@ -1,4 +1,4 @@
-# Alesia's Axe: roadmap
+# Acacia's Axe: roadmap
 
 Decided 14.11.2026: **the AX-80's own firmware runs; the analog voice is modelled.** The
 firmware makes everything that reaches the voice as a control voltage or a counter value, so
@@ -38,7 +38,7 @@ Each phase ends with a check that can fail.
    - Not ported from MAME: the CEM3372 model is not in our MAME fork.
    - `tools/ax80_render` renders a score to WAV (about 10x real time with the firmware).
    - All 32 factory presets render; a first listening file is in
-     `work/alesias-axe/phase3/`.
+     `work/acacias-axe/phase3/`.
    - Checked against the publicsamples recordings (downloaded to `research/`): tuning, ramp
      direction, resonance ringing. Their patch data is unknown, so they can't calibrate
      levels.
@@ -69,7 +69,7 @@ Each phase ends with a check that can fail.
        dumps (WAV). The bits could be taken before they become audio. Owner's idea, to be
        checked when the plugin exists.
      - Tape dumps to try it with: five WAVs of free patches (Jexus) in
-       `research/alesias-axe/Akai_AX_80/` (14.11.2026). The cleanest route is the unit's own
+       `research/acacias-axe/Akai_AX_80/` (14.11.2026). The cleanest route is the unit's own
        tape input in the core: the firmware loads them itself.
 5. **Tuning by ear.** A/B files against demos of factory presets and the publicsamples set. The
    owner's own recordings from the 1980s are for listening only, not for measuring.
@@ -78,5 +78,5 @@ Open:
 - Which ROM/CEM revision is the default (MAME uses K; the plugin tries K, L, I).
 
 Fixed (14.11.2026, never change): VST3 brand/plugin `LgIp`/`LAx8`, CLAP id
-`de.logan-interplanetary.alesias-axe`, URI `urn:logan-interplanetary:alesias-axe`, the state
+`de.logan-interplanetary.acacias-axe`, URI `urn:logan-interplanetary:acacias-axe`, the state
 keys `nvram`, `session`, `uisize`, and the parameter order in `plugin/AxeShared.hpp`.
