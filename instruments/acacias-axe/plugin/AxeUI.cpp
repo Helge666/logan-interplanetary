@@ -116,9 +116,36 @@ constexpr float kProgNumberW = 96.0f;
 const Rect kProgName    { kProgDisplay.x + kProgNumberW, kProgDisplay.y, kProgDisplay.w - kProgNumberW, kProgDisplay.h };
 const Rect kProgDown    { kProgDisplay.x - 34.0f, 24.0f, 28.0f, 28.0f };
 const Rect kProgUp      { kProgDisplay.x + kProgDisplay.w + 6.0f, 24.0f, 28.0f, 28.0f };
-const Rect kWrite       { kProgUp.x + kProgUp.w + 22.0f, 26.0f, 70.0f, 24.0f };
-const Rect kBank        { kWrite.x + kWrite.w + 8.0f, 26.0f, 70.0f, 24.0f };
-const Rect kTape        { kBank.x + kBank.w + 8.0f, 26.0f, 70.0f, 24.0f };
+const Rect kWrite       { kProgUp.x + kProgUp.w + 22.0f, 25.0f, 84.0f, 26.0f };
+const Rect kBrowse      { kWrite.x + kWrite.w + 8.0f, 25.0f, 96.0f, 26.0f };
+
+// The program browser lies over the faders: sources on the left, the programs in two
+// columns of 16 (as the unit's number keys), what can be done on the right.
+const Rect kBrowser   { 20.0f, 70.0f, 1200.0f, 494.0f };
+const Rect kBrSearch  { kBrowser.x + 236.0f, kBrowser.y + 12.0f, 300.0f, 28.0f };
+const Rect kBrClose   { kBrowser.x + kBrowser.w - 14.0f - 96.0f, kBrowser.y + 12.0f, 96.0f, 28.0f };
+const Rect kBrSources { kBrowser.x + 14.0f, kBrowser.y + 54.0f, 210.0f, kBrowser.h - 68.0f };
+const Rect kBrActions { kBrowser.x + kBrowser.w - 14.0f - 220.0f, kBrowser.y + 54.0f, 220.0f, kBrowser.h - 68.0f };
+const Rect kBrList    { kBrSources.x + kBrSources.w + 12.0f, kBrowser.y + 54.0f,
+                        kBrActions.x - 12.0f - (kBrSources.x + kBrSources.w + 12.0f), kBrowser.h - 68.0f };
+constexpr int kBrRows = 16, kBrCols = 2;
+constexpr float kBrRowH = 25.0f;
+
+// The browser's colours: a little lighter than the panel, red for what is chosen.
+const Color kBrBack(25, 26, 30), kBrPane(32, 34, 39), kBrEdge(62, 64, 71), kBrHover(42, 44, 51);
+const Color kBrPick(70, 26, 22), kBrPickInk(255, 222, 216), kBrAccent(255, 90, 70);
+
+// The factory programs' groups, as printed on the panel.
+struct FactoryType { unsigned first, count; const char *name; };
+constexpr FactoryType kFactoryTypes[] = {
+	{ 0, 6, "Percussive keyboard" }, { 6, 4, "Brass" }, { 10, 3, "Woodwind" }, { 13, 3, "Strings" },
+	{ 16, 3, "Bass" }, { 19, 5, "Organ" }, { 24, 6, "Synth" }, { 30, 2, "Effect" },
+};
+constexpr int kNumFactoryTypes = int(sizeof(kFactoryTypes) / sizeof(kFactoryTypes[0]));
+
+// Small line icons for the browser's buttons.
+enum Icon { kIconNone, kIconWrite, kIconBrowse, kIconRename, kIconOpen, kIconSave, kIconPin,
+            kIconTape, kIconVerify, kIconStop, kIconSearch, kIconClose };
 const Rect kKnob        { 1150.0f, 12.0f, 50.0f, 50.0f };
 
 // The bar: MIDI IN and BUFFER (the standalone) at the right, the status line takes the rest.
@@ -130,8 +157,8 @@ const Rect kBufferBtn { kMidiIn.x - 8.0f - 150.0f, kBarBtnY, 150.0f, kBarBtnH };
 const Rect kRomBox    { 120.0f, 140.0f, 1000.0f, 260.0f };
 const Rect kRomChoose { 150.0f, 330.0f, 160.0f, 28.0f };
 
-constexpr double kFollowAfterSeconds = 0.6;
-constexpr int kShowSeconds = 5;                 // a fader's value stays in the display after it     // a fader let go follows the firmware again
+constexpr double kFollowAfterSeconds = 0.6;     // a fader let go follows the firmware again
+constexpr int kShowSeconds = 5;                 // a fader's value stays in the display after it
 
 constexpr const char *kSettingsName = "LOGAN Interplanetary/Acacias Axe";   // as AxePlugin.cpp
 
@@ -261,19 +288,15 @@ protected:
 		if (ev.press)
 		{
 			getWindow().focus();
-			if (m_naming >= 0 && !kProgName.contains(x, y))
+			if (m_naming >= 0 && !namingRect().contains(x, y))
 				endNaming(true);                // a click elsewhere keeps the name
 			if (m_bar.press(x, y))
 				return true;
-			if (kProgName.contains(x, y) && (m_panel.flags & 1) && m_panel.program >= kFirstUserProgram
+			if (!m_browser && kProgName.contains(x, y) && (m_panel.flags & 1) && m_panel.program >= kFirstUserProgram
 				&& m_panel.program < kNumPrograms)
 			{
 				if (m_naming < 0)
-				{
-					m_naming = int(m_panel.program - kFirstUserProgram);
-					m_nameText = m_names[m_naming];
-					repaint();
-				}
+					startNaming(m_panel.program, false);
 				return true;
 			}
 			if (romSetup())
@@ -288,24 +311,21 @@ protected:
 				sendProgram(unsigned(n));
 				return true;
 			}
-			if (kProgDisplay.contains(x, y))
+			if (kProgDisplay.contains(x, y) || kBrowse.contains(x, y))
 			{
-				m_bar.open(m_programList, kProgDisplay, 200.0f);
+				if (m_browser)
+					closeBrowser();
+				else
+					openBrowser(false);
 				return true;
 			}
 			if (kWrite.contains(x, y))
 			{
-				m_bar.open(m_writeList, kWrite, 200.0f);
-				return true;
-			}
-			if (kBank.contains(x, y))
-			{
-				m_bar.open(m_bankList, kBank, 300.0f);
-				return true;
-			}
-			if (kTape.contains(x, y))
-			{
-				m_bar.open(m_tapeList, kTape, 300.0f);
+				if (m_browser && m_writeMode)
+					m_writeMode = false;
+				else
+					openBrowser(true);
+				repaint();
 				return true;
 			}
 			if (kKnob.contains(x, y))
@@ -316,6 +336,8 @@ protected:
 				editParameter(kParamVolume, true);
 				return true;
 			}
+			if (m_browser)
+				return browserPress(x, y);
 			const int p = faderAt(x, y);
 			if (p >= 0)
 			{
@@ -349,6 +371,11 @@ protected:
 	{
 		const float s = m_size.mouseScale();
 		const float x = float(ev.pos.getX()) / s, y = float(ev.pos.getY()) / s;
+		const bool wasHot = kWrite.contains(m_mx, m_my) || kBrowse.contains(m_mx, m_my);
+		m_mx = x;
+		m_my = y;
+		if (wasHot != (kWrite.contains(x, y) || kBrowse.contains(x, y)))
+			repaint();                              // the header buttons' hover marks
 		if (m_bar.motion(x, y))
 			return true;
 		if (m_drag >= 0)
@@ -363,6 +390,11 @@ protected:
 			setParameterValue(kParamVolume, db);
 			repaint();
 			return true;
+		}
+		if (m_browser)
+		{
+			repaint();                              // the hover marks
+			return kBrowser.contains(x, y);
 		}
 		const int hover = faderAt(x, y);
 		if (hover != m_hover)
@@ -396,6 +428,19 @@ protected:
 			for (; m_wheel <= -1.0f; m_wheel += 1.0f) step --;
 			if (step != 0)
 				sendProgram(unsigned((int(m_panel.program) + step + 96 * int(kNumPrograms)) % int(kNumPrograms)));
+			return true;
+		}
+		if (m_browser)
+		{
+			if (!kBrowser.contains(x, y))
+				return false;
+			m_wheel += dy;
+			int step = 0;
+			for (; m_wheel >= 1.0f; m_wheel -= 1.0f) step ++;
+			for (; m_wheel <= -1.0f; m_wheel += 1.0f) step --;
+			const int cols = (int(browserItems().size()) + kBrRows - 1) / kBrRows;
+			m_scrollCol = std::clamp(m_scrollCol - step, 0, std::max(0, cols - kBrCols));
+			repaint();
 			return true;
 		}
 		const int p = faderAt(x, y);
@@ -437,12 +482,52 @@ protected:
 		}
 		if (ev.press && ev.key == kKeyEscape && m_bar.escape())
 			return true;
+		if (m_browser)
+		{
+			// Esc steps back: the search, then writing, then the browser.  Other keys are the
+			// search's only while its field is clicked; else they stay the host's (Space...).
+			if (ev.mod & (kModifierControl | kModifierAlt | kModifierSuper))
+				return false;
+			if (ev.key != kKeyEscape && !m_searching)
+				return false;
+			if (!ev.press)
+				return true;
+			if (ev.key == kKeyEscape)
+			{
+				if (m_searching || !m_search.empty())
+				{
+					m_search.clear();
+					m_searching = false;
+				}
+				else if (m_writeMode)
+					m_writeMode = false;
+				else
+					closeBrowser();
+				m_scrollCol = 0;
+			}
+			else if (ev.key == kKeyBackspace && !m_search.empty())
+			{
+				size_t cut = m_search.size() - 1;
+				while (cut > 0 && (static_cast<unsigned char>(m_search[cut]) & 0xC0) == 0x80)
+					cut --;
+				m_search.erase(cut);
+				m_scrollCol = 0;
+			}
+			else if (ev.key == kKeyEnter && !m_writeMode)
+			{
+				const std::vector<unsigned> items = browserItems();
+				if (!items.empty())
+					sendProgram(items.front());
+			}
+			repaint();
+			return true;
+		}
 		return false;
 	}
 
 	bool onCharacterInput(const CharacterInputEvent &ev) override
 	{
-		if (m_naming < 0)
+		if (m_naming < 0 && !(m_browser && m_searching))
 			return false;
 		if (ev.character >= 0x20 && ev.character != 0x7F)
 		{
@@ -458,6 +543,18 @@ protected:
 					typed = { char(0xC0 | c >> 6), char(0x80 | (c & 0x3F)) };
 				else if (c < 0x10000)
 					typed = { char(0xE0 | c >> 12), char(0x80 | (c >> 6 & 0x3F)), char(0x80 | (c & 0x3F)) };
+			}
+			if (m_naming < 0)
+			{
+				// The browser: a search.
+				if (m_search.size() < 40)
+				{
+					m_search += typed;
+					m_searching = true;
+					m_scrollCol = 0;
+					repaint();
+				}
+				return true;
 			}
 			const std::string longer = cleanName(m_nameText + typed);
 			if (longer.size() > m_nameText.size())
@@ -543,6 +640,30 @@ private:
 		const std::string name = n < kFirstUserProgram ? std::string(f)
 			: n < kNumPrograms ? m_names[n - kFirstUserProgram] : std::string();
 		return name.empty() ? std::string(num) : std::string(num) + "  " + name;
+	}
+
+	/// Starts typing a user program's name, in the display or in the browser's list.
+	void startNaming(unsigned program, bool inList)
+	{
+		if (program < kFirstUserProgram || program >= kNumPrograms)
+			return;
+		m_naming = int(program - kFirstUserProgram);
+		m_nameText = m_names[m_naming];
+		m_namingInList = inList;
+		repaint();
+	}
+
+	/// Where the name being typed is: a click outside it keeps the name.
+	Rect namingRect() const
+	{
+		if (m_naming < 0 || !m_namingInList)
+			return kProgName;
+		const std::vector<unsigned> items = browserItems();
+		for (size_t i = 0; i < items.size(); i ++)
+			if (items[i] == unsigned(m_naming) + kFirstUserProgram)
+				if (const int k = int(i) - m_scrollCol * kBrRows; k >= 0 && k < kBrRows * kBrCols)
+					return rowRect(k);
+		return Rect { 0, 0, 0, 0 };
 	}
 
 	/// Ends typing a user program's name: kept (to the DSP and the session) or dropped.
@@ -633,6 +754,8 @@ private:
 		drawKnob();
 		if (romSetup())
 			drawRomSetup();
+		else if (m_browser)
+			drawBrowser();
 		else
 			for (int sct = 0; sct < kNumSections; sct ++)
 				drawSection(sct);
@@ -748,7 +871,7 @@ private:
 		roundedRect(kProgDisplay.x, kProgDisplay.y, kProgDisplay.w, kProgDisplay.h, 4);
 		fillColor(kLedGlass);
 		fill();
-		strokeColor(m_bar.isOpen(m_programList) ? kLed : kSectionEdge);
+		strokeColor(m_browser ? kLed : kSectionEdge);
 		strokeWidth(1);
 		stroke();
 		const bool running = (m_panel.flags & 1) != 0;
@@ -773,7 +896,7 @@ private:
 		// typed it (a click on it types a new one; Enter keeps it, Esc drops it).
 		std::string pname;
 		bool hint = false;
-		if (m_naming >= 0)
+		if (m_naming >= 0 && !m_namingInList)
 			pname = m_nameText + "_";
 		else if (running && m_panel.program < kFirstUserProgram)
 		{
@@ -784,13 +907,15 @@ private:
 		else if (running && m_panel.program < kNumPrograms)
 		{
 			pname = m_names[m_panel.program - kFirstUserProgram];
+			if (m_naming >= 0 && m_namingInList && m_naming == int(m_panel.program - kFirstUserProgram))
+				pname = m_nameText;
 			if (pname.empty())
 			{
 				pname = "CLICK TO NAME";
 				hint = true;
 			}
 		}
-		if (m_naming >= 0)
+		if (m_naming >= 0 && !m_namingInList)
 		{
 			beginPath();
 			roundedRect(kProgName.x - 4, kProgName.y + 8, kProgName.w - 18, kProgName.h - 16, 2);
@@ -823,12 +948,12 @@ private:
 		fillColor(kInkDim);
 		text(kProgDisplay.x + kProgDisplay.w / 2, kProgDisplay.y - 3, "PROGRAM", nullptr);
 
-		m_bar.button(kWrite, "WRITE\xe2\x80\xa6", m_bar.isOpen(m_writeList));
-		m_bar.button(kBank, "BANK\xe2\x80\xa6", m_bar.isOpen(m_bankList));
-		m_bar.button(kTape, "TAPE\xe2\x80\xa6", m_bar.isOpen(m_tapeList));
+		const bool running = (m_panel.flags & 1) != 0;
+		actionButton(kWrite, "WRITE", kIconWrite, true, running && m_browser && m_writeMode, false);
+		actionButton(kBrowse, "BROWSE", kIconBrowse, false, running && m_browser && !m_writeMode, false);
 
 		// The MIDI lamp.
-		const float lx = kTape.x + kTape.w + 24, ly = kTape.y + kTape.h / 2;
+		const float lx = kBrowse.x + kBrowse.w + 24, ly = kBrowse.y + kBrowse.h / 2;
 		beginPath();
 		circle(lx, ly, 4);
 		fillColor((m_panel.flags & 2) ? Color(255, 80, 60) : Color(60, 24, 20));
@@ -1059,85 +1184,614 @@ private:
 		return cut == std::string::npos ? std::string() : p.substr(0, cut);
 	}
 
-	// ---- the lists ---------------------------------------------------------------------------
+// ---- the program browser -----------------------------------------------------------------
 
-	struct ProgramList : ostrich::BarList
-	{
-		AxeUI &ui;
-		explicit ProgramList(AxeUI &u) : ui(u) {}
-		int count() const override { return int(kNumPrograms); }
-		std::string label(int i) const override
-		{
-			return ui.programLabel(unsigned(i));
-		}
-		bool current(int i) const override { return unsigned(i) == ui.m_panel.program; }
-		bool ruleAfter(int i) const override { return (i & 31) == 31; }
-		void choose(int i) override { ui.sendProgram(unsigned(i)); }
-	};
+	enum Source { kSrcFactory, kSrcBankA, kSrcBankB };
+	enum Action { kActWrite, kActRename, kActBankOpen, kActBankSave, kActBankDefault,
+	              kActTapeLoad, kActTapeVerify, kActTapeSave, kActTapeStop };
+	struct ActionEntry { const char *label; Icon icon; int id; bool primary; bool header; };
 
-	struct WriteList : ostrich::BarList
+	void openBrowser(bool write)
 	{
-		AxeUI &ui;
-		explicit WriteList(AxeUI &u) : ui(u) {}
-		int count() const override { return int(kNumPrograms - kFirstUserProgram); }
-		std::string label(int i) const override
+		if (romSetup() || !(m_panel.flags & 1))
+			return;
+		const unsigned cur = m_panel.program;
+		if (!m_browser)
 		{
-			return "to " + ui.programLabel(unsigned(i) + kFirstUserProgram);
+			m_src = cur < kFirstUserProgram ? kSrcFactory : cur < kFirstUserProgram + 32 ? kSrcBankA : kSrcBankB;
+			m_type = -1;
+			m_search.clear();
+			m_searching = false;
+			m_scrollCol = 0;
 		}
-		bool current(int i) const override { return unsigned(i) + kFirstUserProgram == ui.m_panel.program; }
-		void choose(int i) override { ui.sendWrite(unsigned(i) + kFirstUserProgram); }
-	};
+		m_browser = true;
+		m_writeMode = write;
+		if (write && m_src == kSrcFactory)
+			m_src = kSrcBankA;                  // a write goes to bank A or B
+		if (write)
+		{
+			m_search.clear();
+			m_scrollCol = 0;
+		}
+		repaint();
+	}
 
-	struct BankList : ostrich::BarList
+	void closeBrowser()
 	{
-		AxeUI &ui;
-		explicit BankList(AxeUI &u) : ui(u) {}
-		int count() const override { return 3; }
-		std::string label(int i) const override
+		if (m_naming >= 0 && m_namingInList)
+			endNaming(true);
+		m_browser = false;
+		m_writeMode = false;
+		m_searching = false;
+		repaint();
+	}
+
+	/// The programs the list shows: a search's matches (all banks), else one source.
+	std::vector<unsigned> browserItems() const
+	{
+		std::vector<unsigned> items;
+		if (!m_search.empty())
 		{
-			static const char *const items[] = {
-				"Load banks A and B\xe2\x80\xa6",
-				"Save banks A and B\xe2\x80\xa6",
-				"New instances start with these banks",
-			};
-			return items[i];
+			std::string want = m_search;
+			for (char &c : want) c = char(std::tolower(static_cast<unsigned char>(c)));
+			for (unsigned n = 0; n < kNumPrograms; n ++)
+			{
+				std::string l = programLabel(n);
+				for (char &c : l) c = char(std::tolower(static_cast<unsigned char>(c)));
+				if (l.find(want) != std::string::npos && (!m_writeMode || n >= kFirstUserProgram))
+					items.push_back(n);
+			}
+			return items;
 		}
-		bool current(int) const override { return false; }
-		bool ruleAfter(int i) const override { return i == 1; }
-		void choose(int i) override
+		if (m_src == kSrcFactory)
 		{
-			if (i == 2)
-				ui.sendBank("default", std::string());
+			for (int t = 0; t < kNumFactoryTypes; t ++)
+				if (m_type < 0 || m_type == t)
+					for (unsigned i = 0; i < kFactoryTypes[t].count; i ++)
+						items.push_back(kFactoryTypes[t].first + i);
+			return items;
+		}
+		const unsigned first = kFirstUserProgram + (m_src == kSrcBankB ? 32 : 0);
+		for (unsigned i = 0; i < 32; i ++)
+			items.push_back(first + i);
+		return items;
+	}
+
+	/// Slot k of the visible list (0..31): two columns of 16, top to bottom.
+	Rect rowRect(int k) const
+	{
+		const float colW = (kBrList.w - 16.0f - 12.0f) / float(kBrCols);
+		const int col = k / kBrRows, row = k % kBrRows;
+		return { kBrList.x + 8.0f + float(col) * (colW + 12.0f), kBrList.y + 8.0f + float(row) * kBrRowH,
+		         colW, kBrRowH - 2.0f };
+	}
+
+	static Rect pencilRect(const Rect &r) { return { r.x + r.w - 26.0f, r.y + 2.0f, 22.0f, r.h - 4.0f }; }
+
+	std::vector<ActionEntry> browserActions() const
+	{
+		std::vector<ActionEntry> a;
+		a.push_back({ "THIS SOUND", kIconNone, -1, false, true });
+		a.push_back({ m_writeMode ? "Cancel writing" : "Write to slot\xe2\x80\xa6", kIconWrite, kActWrite, !m_writeMode, false });
+		if (m_panel.program >= kFirstUserProgram && m_panel.program < kNumPrograms)
+			a.push_back({ "Rename", kIconRename, kActRename, false, false });
+		a.push_back({ "BANKS A AND B", kIconNone, -1, false, true });
+		a.push_back({ "Open bank file\xe2\x80\xa6", kIconOpen, kActBankOpen, false, false });
+		a.push_back({ "Save bank file\xe2\x80\xa6", kIconSave, kActBankSave, false, false });
+		a.push_back({ "Use for new instances", kIconPin, kActBankDefault, false, false });
+		a.push_back({ "TAPE (WAV)", kIconNone, -1, false, true });
+		if (m_panel.tapeJob != kTapeNone)
+			a.push_back({ "Stop the tape", kIconStop, kActTapeStop, false, false });
+		else
+		{
+			a.push_back({ "Load from tape\xe2\x80\xa6", kIconTape, kActTapeLoad, false, false });
+			a.push_back({ "Verify tape\xe2\x80\xa6", kIconVerify, kActTapeVerify, false, false });
+			a.push_back({ "Save to tape\xe2\x80\xa6", kIconSave, kActTapeSave, false, false });
+		}
+		return a;
+	}
+
+	/// Where each action entry sits (headers too), top to bottom.
+	std::vector<Rect> actionRects(const std::vector<ActionEntry> &a) const
+	{
+		std::vector<Rect> r;
+		float y = kBrActions.y + 10.0f;
+		for (const ActionEntry &e : a)
+		{
+			if (e.header)
+			{
+				y += r.empty() ? 0.0f : 10.0f;
+				r.push_back({ kBrActions.x + 12.0f, y, kBrActions.w - 24.0f, 16.0f });
+				y += 20.0f;
+			}
 			else
-				ui.browseBank(i == 1);
+			{
+				r.push_back({ kBrActions.x + 12.0f, y, kBrActions.w - 24.0f, 30.0f });
+				y += 36.0f;
+			}
 		}
-	};
+		return r;
+	}
 
-	struct TapeList : ostrich::BarList
+	/// The sources column: rows of (source, factory type), -1 for a header.
+	struct SourceRow { int src, type; const char *label; unsigned count; bool header; };
+	static std::vector<SourceRow> sourceRows()
 	{
-		AxeUI &ui;
-		explicit TapeList(AxeUI &u) : ui(u) {}
-		int count() const override { return 4; }
-		std::string label(int i) const override
+		std::vector<SourceRow> r;
+		r.push_back({ -1, -1, "SOURCES", 0, true });
+		r.push_back({ kSrcFactory, -1, "Factory", 32, false });
+		r.push_back({ kSrcBankA, -1, "Bank A", 32, false });
+		r.push_back({ kSrcBankB, -1, "Bank B", 32, false });
+		r.push_back({ -1, -1, "FACTORY TYPES", 0, true });
+		for (int t = 0; t < kNumFactoryTypes; t ++)
+			r.push_back({ kSrcFactory, t, kFactoryTypes[t].name, kFactoryTypes[t].count, false });
+		return r;
+	}
+
+	std::vector<Rect> sourceRects(const std::vector<SourceRow> &rows) const
+	{
+		std::vector<Rect> r;
+		float y = kBrSources.y + 10.0f;
+		for (const SourceRow &row : rows)
 		{
-			static const char *const items[] = {
-				"Load banks A and B from tape (.wav)\xe2\x80\xa6",
-				"Verify tape against banks A and B\xe2\x80\xa6",
-				"Save banks A and B to tape (.wav)\xe2\x80\xa6",
-				"Stop the tape",
-			};
-			return items[i];
-		}
-		bool current(int) const override { return false; }
-		bool ruleAfter(int i) const override { return i == 2; }
-		void choose(int i) override
-		{
-			if (i == 3)
-				ui.sendTape("stop", std::string());
+			if (row.header)
+			{
+				y += r.empty() ? 0.0f : 12.0f;
+				r.push_back({ kBrSources.x + 12.0f, y, kBrSources.w - 24.0f, 16.0f });
+				y += 20.0f;
+			}
 			else
-				ui.browseTape(i == 0 ? kBrowseTapeLoad : i == 1 ? kBrowseTapeVerify : kBrowseTapeSave);
+			{
+				r.push_back({ kBrSources.x + 8.0f, y, kBrSources.w - 16.0f, 26.0f });
+				y += 28.0f;
+			}
 		}
-	};
+		return r;
+	}
+
+	bool browserPress(float x, float y)
+	{
+		if (!kBrowser.contains(x, y))
+			return false;
+		if (kBrClose.contains(x, y))
+		{
+			closeBrowser();
+			return true;
+		}
+		m_searching = kBrSearch.contains(x, y);
+		if (m_searching)
+		{
+			repaint();
+			return true;
+		}
+		const std::vector<SourceRow> rows = sourceRows();
+		const std::vector<Rect> srcR = sourceRects(rows);
+		for (size_t i = 0; i < rows.size(); i ++)
+			if (!rows[i].header && srcR[i].contains(x, y))
+			{
+				if (m_writeMode && rows[i].src == kSrcFactory)
+					return true;                    // nothing to write to there
+				m_src = rows[i].src;
+				m_type = rows[i].type;
+				m_search.clear();
+				m_scrollCol = 0;
+				repaint();
+				return true;
+			}
+		const std::vector<unsigned> items = browserItems();
+		for (int k = 0; k < kBrRows * kBrCols; k ++)
+		{
+			const size_t i = size_t(m_scrollCol * kBrRows + k);
+			if (i >= items.size())
+				break;
+			const Rect r = rowRect(k);
+			if (!r.contains(x, y))
+				continue;
+			const unsigned n = items[i];
+			if (n >= kFirstUserProgram && !m_writeMode && pencilRect(r).contains(x, y))
+				startNaming(n, true);
+			else if (m_writeMode)
+			{
+				if (n >= kFirstUserProgram)
+				{
+					sendWrite(n);
+					m_writeMode = false;
+				}
+			}
+			else
+				sendProgram(n);
+			repaint();
+			return true;
+		}
+		const std::vector<ActionEntry> acts = browserActions();
+		const std::vector<Rect> actR = actionRects(acts);
+		for (size_t i = 0; i < acts.size(); i ++)
+			if (!acts[i].header && actR[i].contains(x, y))
+			{
+				doAction(acts[i].id);
+				repaint();
+				return true;
+			}
+		repaint();
+		return true;
+	}
+
+	void doAction(int id)
+	{
+		switch (id)
+		{
+		case kActWrite:
+			if (m_writeMode)
+				m_writeMode = false;
+			else
+				openBrowser(true);
+			break;
+		case kActRename:
+			startNaming(m_panel.program, false);
+			break;
+		case kActBankOpen: browseBank(false); break;
+		case kActBankSave: browseBank(true); break;
+		case kActBankDefault: sendBank("default", std::string()); break;
+		case kActTapeLoad: browseTape(kBrowseTapeLoad); break;
+		case kActTapeVerify: browseTape(kBrowseTapeVerify); break;
+		case kActTapeSave: browseTape(kBrowseTapeSave); break;
+		case kActTapeStop: sendTape("stop", std::string()); break;
+		default: break;
+		}
+	}
+
+	bool hot(const Rect &r) const { return r.contains(m_mx, m_my); }
+
+	void pane(const Rect &r)
+	{
+		beginPath();
+		roundedRect(r.x, r.y, r.w, r.h, 6);
+		fillColor(kBrPane);
+		fill();
+	}
+
+	void smallHeader(const Rect &r, const char *t)
+	{
+		fontSize(9);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		fillColor(kInkDim);
+		text(r.x, r.y + r.h / 2, t, nullptr);
+	}
+
+	void drawBrowser()
+	{
+		// The sheet.
+		beginPath();
+		roundedRect(kBrowser.x, kBrowser.y, kBrowser.w, kBrowser.h, 8);
+		fillColor(kBrBack);
+		fill();
+		strokeColor(kBrEdge);
+		strokeWidth(1);
+		stroke();
+
+		// Its top: what it is, the search, what writing asks for, Close.
+		fontSize(15);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		fillColor(m_writeMode ? kBrAccent : kInk);
+		text(kBrowser.x + 18, kBrSearch.y + kBrSearch.h / 2, m_writeMode ? "Write to\xe2\x80\xa6" : "Programs", nullptr);
+
+		beginPath();
+		roundedRect(kBrSearch.x, kBrSearch.y, kBrSearch.w, kBrSearch.h, kBrSearch.h / 2);
+		fillColor(Color(17, 18, 21));
+		fill();
+		strokeColor(m_searching ? kBrAccent : hot(kBrSearch) ? Color(90, 92, 100) : kBrEdge);
+		strokeWidth(1);
+		stroke();
+		icon(kIconSearch, kBrSearch.x + 16, kBrSearch.y + kBrSearch.h / 2, kInkDim);
+		fontSize(12);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		if (m_search.empty())
+		{
+			fillColor(Color(110, 113, 120));
+			text(kBrSearch.x + 30, kBrSearch.y + kBrSearch.h / 2 + 1,
+			     m_searching ? "Type a name or a number" : "Search names", nullptr);
+		}
+		else
+		{
+			fillColor(kInk);
+			text(kBrSearch.x + 30, kBrSearch.y + kBrSearch.h / 2 + 1, (m_search + (m_searching ? "_" : "")).c_str(), nullptr);
+		}
+		if (m_writeMode)
+		{
+			fontSize(12);
+			fillColor(kBrPickInk);
+			text(kBrSearch.x + kBrSearch.w + 20, kBrSearch.y + kBrSearch.h / 2 + 1,
+			     "Pick a slot in bank A or B for the sound you hear.  Esc cancels.", nullptr);
+		}
+		actionButton(kBrClose, "Close", kIconClose, false, false, true);
+
+		drawSources();
+		drawList();
+		drawActions();
+	}
+
+	void drawSources()
+	{
+		pane(kBrSources);
+		const std::vector<SourceRow> rows = sourceRows();
+		const std::vector<Rect> r = sourceRects(rows);
+		for (size_t i = 0; i < rows.size(); i ++)
+		{
+			if (rows[i].header)
+			{
+				smallHeader(r[i], rows[i].label);
+				continue;
+			}
+			const bool chosen = m_search.empty() && rows[i].src == m_src && rows[i].type == m_type;
+			const bool off = m_writeMode && rows[i].src == kSrcFactory;
+			listRow(r[i], chosen, !off && hot(r[i]));
+			fontSize(12);
+			textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+			fillColor(off ? Color(85, 88, 95) : chosen ? kBrPickInk : kInk);
+			text(r[i].x + (rows[i].type >= 0 ? 22 : 10), r[i].y + r[i].h / 2 + 1, rows[i].label, nullptr);
+			char n[8];
+			std::snprintf(n, sizeof(n), "%u", rows[i].count);
+			textAlign(ALIGN_RIGHT | ALIGN_MIDDLE);
+			fillColor(off ? Color(70, 72, 78) : kInkDim);
+			text(r[i].x + r[i].w - 10, r[i].y + r[i].h / 2 + 1, n, nullptr);
+		}
+	}
+
+	/// A row's background: chosen (red, a bar on its left), under the pointer, or nothing.
+	void listRow(const Rect &r, bool chosen, bool hover)
+	{
+		if (!chosen && !hover)
+			return;
+		beginPath();
+		roundedRect(r.x, r.y, r.w, r.h, 4);
+		fillColor(chosen ? kBrPick : kBrHover);
+		fill();
+		if (chosen)
+		{
+			beginPath();
+			rect(r.x, r.y + 3, 2.5f, r.h - 6);
+			fillColor(kBrAccent);
+			fill();
+		}
+	}
+
+	void drawList()
+	{
+		pane(kBrList);
+		const std::vector<unsigned> items = browserItems();
+		if (items.empty())
+		{
+			fontSize(13);
+			textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
+			fillColor(kInkDim);
+			text(kBrList.x + kBrList.w / 2, kBrList.y + kBrList.h / 2, "No program matches the search.", nullptr);
+			return;
+		}
+		for (int k = 0; k < kBrRows * kBrCols; k ++)
+		{
+			const size_t i = size_t(m_scrollCol * kBrRows + k);
+			if (i >= items.size())
+				break;
+			const unsigned n = items[i];
+			const Rect r = rowRect(k);
+			const bool user = n >= kFirstUserProgram;
+			const bool current = n == m_panel.program;
+			const bool naming = m_naming >= 0 && m_namingInList && unsigned(m_naming) + kFirstUserProgram == n;
+			const bool target = m_writeMode && user && hot(r);
+			listRow(r, current && !m_writeMode, hot(r) && (!m_writeMode || user));
+			if (target)
+			{
+				beginPath();
+				roundedRect(r.x + 0.5f, r.y + 0.5f, r.w - 1, r.h - 1, 4);
+				strokeColor(kBrAccent);
+				strokeWidth(1);
+				stroke();
+			}
+			char num[8];
+			programName(n, num);
+			fontSize(11);
+			textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+			fillColor(current && !m_writeMode ? kBrPickInk : kInkDim);
+			text(r.x + 10, r.y + r.h / 2 + 1, num, nullptr);
+
+			std::string name;
+			bool dim = false;
+			if (naming)
+				name = m_nameText + "_";
+			else if (!user)
+			{
+				char f[24];
+				factoryName(n, f);
+				name = f;
+			}
+			else
+			{
+				name = m_names[n - kFirstUserProgram];
+				if (name.empty())
+				{
+					name = "no name";
+					dim = true;
+				}
+			}
+			if (naming)
+			{
+				beginPath();
+				roundedRect(r.x + 44, r.y + 2, r.w - 50, r.h - 4, 3);
+				fillColor(Color(17, 18, 21));
+				fill();
+				strokeColor(kBrAccent);
+				strokeWidth(1);
+				stroke();
+			}
+			fontSize(12);
+			fillColor(m_writeMode && !user ? Color(85, 88, 95)
+			          : dim ? Color(110, 113, 120) : current && !m_writeMode ? kBrPickInk : kInk);
+			text(r.x + 50, r.y + r.h / 2 + 1, name.c_str(), nullptr);
+			if (target)
+			{
+				textAlign(ALIGN_RIGHT | ALIGN_MIDDLE);
+				fontSize(11);
+				fillColor(kBrAccent);
+				text(r.x + r.w - 10, r.y + r.h / 2 + 1, "write here", nullptr);
+			}
+			else if (user && !m_writeMode && !naming && hot(r))
+				icon(kIconRename, pencilRect(r).x + pencilRect(r).w / 2, r.y + r.h / 2,
+				     hot(pencilRect(r)) ? kBrAccent : kInkDim);
+		}
+		const int cols = (int(items.size()) + kBrRows - 1) / kBrRows;
+		if (cols > kBrCols)
+		{
+			char more[64];
+			const int from = m_scrollCol * kBrRows + 1;
+			const int to = std::min(int(items.size()), (m_scrollCol + kBrCols) * kBrRows);
+			std::snprintf(more, sizeof(more), "%d\xe2\x80\x93%d of %d  \xc2\xb7  scroll for more", from, to, int(items.size()));
+			fontSize(10);
+			textAlign(ALIGN_RIGHT | ALIGN_BASELINE);
+			fillColor(kInkDim);
+			text(kBrList.x + kBrList.w - 12, kBrList.y + kBrList.h - 5, more, nullptr);
+		}
+	}
+
+	void drawActions()
+	{
+		pane(kBrActions);
+		const std::vector<ActionEntry> a = browserActions();
+		const std::vector<Rect> r = actionRects(a);
+		for (size_t i = 0; i < a.size(); i ++)
+		{
+			if (a[i].header)
+				smallHeader(r[i], a[i].label);
+			else
+				actionButton(r[i], a[i].label, a[i].icon, a[i].primary, a[i].id == kActWrite && m_writeMode, true);
+		}
+	}
+
+	/// A button: an icon and a word.  `primary`: the red one (there is one per view);
+	/// `lit`: what it opens is open; `left`: text after the icon at the left, not centred.
+	void actionButton(const Rect &r, const char *label, Icon ic, bool primary, bool lit, bool left)
+	{
+		const bool h = hot(r);
+		beginPath();
+		roundedRect(r.x, r.y, r.w, r.h, 5);
+		fillColor(primary || lit ? kBrPick : h ? kBrHover : Color(40, 42, 47));
+		fill();
+		strokeColor(primary || lit || h ? kBrAccent : kBrEdge);
+		strokeWidth(1);
+		stroke();
+		const Color ink = primary || lit ? kBrPickInk : kInk;
+		fontSize(left ? 12 : 11);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		Rectangle<float> b;
+		textBounds(0, 0, label, nullptr, b);
+		const float iconW = ic == kIconNone ? 0.0f : 20.0f;
+		const float x0 = left ? r.x + 12 : r.x + (r.w - iconW - b.getWidth()) / 2;
+		if (ic != kIconNone)
+			icon(ic, x0 + 7, r.y + r.h / 2, primary || lit || h ? kBrAccent : kInkDim);
+		fillColor(ink);
+		text(x0 + iconW, r.y + r.h / 2 + 1, label, nullptr);
+	}
+
+	/// The line icons, about 12 px, centred on (cx, cy).
+	void icon(Icon ic, float cx, float cy, Color c)
+	{
+		strokeColor(c);
+		strokeWidth(1.4f);
+		lineCap(ROUND);
+		lineJoin(ROUND);
+		beginPath();
+		switch (ic)
+		{
+		case kIconWrite:        // a pencil over a line
+		case kIconRename:
+			moveTo(cx - 5, cy + 4);
+			lineTo(cx + 3, cy - 4);
+			lineTo(cx + 5, cy - 2);
+			lineTo(cx - 3, cy + 6);
+			lineTo(cx - 5.5f, cy + 6.5f);
+			closePath();
+			if (ic == kIconWrite)
+			{
+				moveTo(cx + 1, cy + 6.5f);
+				lineTo(cx + 6, cy + 6.5f);
+			}
+			break;
+		case kIconBrowse:       // a list
+			for (int i = -1; i <= 1; i ++)
+			{
+				moveTo(cx - 6, cy + i * 4.0f);
+				lineTo(cx - 5, cy + i * 4.0f);
+				moveTo(cx - 2, cy + i * 4.0f);
+				lineTo(cx + 6, cy + i * 4.0f);
+			}
+			break;
+		case kIconOpen:         // a folder
+			moveTo(cx - 6, cy + 5);
+			lineTo(cx - 6, cy - 5);
+			lineTo(cx - 2, cy - 5);
+			lineTo(cx, cy - 3);
+			lineTo(cx + 6, cy - 3);
+			lineTo(cx + 6, cy + 5);
+			closePath();
+			break;
+		case kIconSave:         // a disk
+			moveTo(cx - 6, cy - 6);
+			lineTo(cx + 3, cy - 6);
+			lineTo(cx + 6, cy - 3);
+			lineTo(cx + 6, cy + 6);
+			lineTo(cx - 6, cy + 6);
+			closePath();
+			moveTo(cx - 3, cy - 6);
+			lineTo(cx - 3, cy - 2);
+			lineTo(cx + 2, cy - 2);
+			lineTo(cx + 2, cy - 6);
+			break;
+		case kIconPin:          // a star point: the default
+			for (int i = 0; i < 5; i ++)
+			{
+				const float a = float(M_PI) * (-0.5f + 0.4f * float(i)), b = a + float(M_PI) * 0.2f;
+				if (i == 0) moveTo(cx + std::cos(a) * 6.5f, cy + std::sin(a) * 6.5f);
+				else lineTo(cx + std::cos(a) * 6.5f, cy + std::sin(a) * 6.5f);
+				lineTo(cx + std::cos(b) * 2.8f, cy + std::sin(b) * 2.8f);
+			}
+			closePath();
+			break;
+		case kIconTape:         // a cassette
+			roundedRect(cx - 7, cy - 5, 14, 10, 1.5f);
+			stroke();
+			beginPath();
+			circle(cx - 3, cy - 1, 1.6f);
+			circle(cx + 3, cy - 1, 1.6f);
+			moveTo(cx - 4, cy + 5);
+			lineTo(cx - 3, cy + 3);
+			lineTo(cx + 3, cy + 3);
+			lineTo(cx + 4, cy + 5);
+			break;
+		case kIconVerify:       // a tick
+			moveTo(cx - 6, cy);
+			lineTo(cx - 2, cy + 4);
+			lineTo(cx + 6, cy - 5);
+			break;
+		case kIconStop:
+			rect(cx - 4.5f, cy - 4.5f, 9, 9);
+			break;
+		case kIconSearch:       // a lens
+			circle(cx - 1, cy - 1, 4.5f);
+			moveTo(cx + 2.3f, cy + 2.3f);
+			lineTo(cx + 6, cy + 6);
+			break;
+		case kIconClose:
+			moveTo(cx - 4.5f, cy - 4.5f);
+			lineTo(cx + 4.5f, cy + 4.5f);
+			moveTo(cx + 4.5f, cy - 4.5f);
+			lineTo(cx - 4.5f, cy + 4.5f);
+			break;
+		default:
+			break;
+		}
+		stroke();
+		lineCap(BUTT);
+		lineJoin(MITER);
+	}
 
 	PanelBlob m_panel;
 	uint8_t m_value[kNumProgParams] = {};
@@ -1149,6 +1803,12 @@ private:
 	std::string m_names[kNumUserPrograms];      // the user programs' names ("names" state)
 	int m_naming = -1;                          // the user program whose name is being typed
 	std::string m_nameText;
+	bool m_namingInList = false;                // in the browser's list, not the display
+	// The program browser.
+	bool m_browser = false, m_writeMode = false, m_searching = false;
+	int m_src = kSrcBankA, m_type = -1, m_scrollCol = 0;
+	std::string m_search;
+	float m_mx = -1.0f, m_my = -1.0f;           // the pointer, for the hover marks
 	float m_wheel = 0.0f;
 	float m_volumeDb = 0.0f;
 	bool m_dragKnob = false;
@@ -1164,10 +1824,6 @@ private:
 
 	ostrich::PanelSize m_size { *this, kW, kH };
 	ostrich::StandaloneBar m_bar { *this, kSettingsName, kBarY, kW };
-	ProgramList m_programList { *this };
-	WriteList m_writeList { *this };
-	BankList m_bankList { *this };
-	TapeList m_tapeList { *this };
 
 	DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AxeUI)
 };

@@ -77,6 +77,10 @@ Each phase ends with a check that can fail.
      now makes the text from the character.  Characters beyond ASCII (umlauts) never arrive
      there: DPF's VST3 wrapper drops them (DistrhoUIVST3.cpp, keychar < 0x7f); CLAP and the
      standalone get them.
+   - Program browser (15.11.2026, owner chose the overlay): over the faders, sources and
+     factory groups, two columns of 16, search, rename in the list, write to a slot, bank
+     files and tape as actions. Replaces the WRITE/BANK/TAPE drop-down lists; the header
+     keeps WRITE and BROWSE. Built on kk2, not yet seen in Cubase.
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.

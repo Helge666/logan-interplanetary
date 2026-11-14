@@ -32,22 +32,32 @@ The display shows a factory program's name as the panel prints it under the numb
 (PERCUSSIVE KEYBOARD 1-6, BRASS 1-4, WOODWIND 1-3, STRINGS 1-3, BASS 1-3, ORGAN 1-5,
 SYNTH 1-6, EFFECT 1-2). The unit stores no names for user programs; the plugin keeps them
 (in the session and in bank files). A click on a user program's name in the display types a
-new one: Enter keeps it, Esc drops it. WRITE gives the written program the name of the one it
-came from.
+new one: Enter keeps it, Esc drops it. Writing gives the written program the name of the one
+it came from.
+
+A click on the program number (or BROWSE) lays the program browser over the faders. On the
+left the sources (Factory, Bank A, Bank B) and the factory programs' groups; in the middle
+the programs, two columns of 16 as the number keys: a click plays one, the pencil on a user
+program renames it; the search field finds names and numbers in all 96. On the right what
+can be done: write the sound to a slot, rename it, open and save bank files, make banks A
+and B the default for new instances, and the tape. WRITE (in the header, or "Write to slot")
+shows banks A and B: the slot clicked gets the sound heard, as the unit's WRITE and a number
+key. Esc steps back (search, writing, browser). What the firmware sees is unchanged: it gets
+the same keys as before.
 
 The faders have no caps: as on the unit, a red line under a fader marks the parameter last
 touched (the first one at the start). A fader being moved takes over the display: its value,
 number and name, until 5 s after it is let go.
 
 Banks A and B (the 64 user programs, written with WRITE) are kept in the host's session with
-the rest of the battery RAM. BANK on the panel saves them to a file and loads them back
+the rest of the battery RAM. The browser saves them to a file and loads them back
 (`.axbank`, format in `plugin/AxeShared.hpp`; a battery-RAM image of 4 KB loads too).
-"New instances start with these banks" writes them to `default.axbank` in
+"Use for new instances" writes them to `default.axbank` in
 `%APPDATA%\LOGAN Interplanetary\Acacias Axe` (`~/.config/...` on Linux): every instance
 without a session of its own starts with it. The folder last used for bank files is kept in
 `folders.txt` there.
 
-TAPE runs the unit's own cassette routines on banks A and B, with WAV files for the tape:
+The browser's tape actions run the unit's own cassette routines on banks A and B, with WAV files for the tape:
 Load (a recording of an AX-80 tape: any rate, 8-32 bit or float, mono or stereo), Verify
 (the unit compares the tape with its banks: "good" or "Err-") and Save (what the unit writes,
 59.5 s, 44.1 kHz mono). The routines run on a second unit (the core alone, set up with the
