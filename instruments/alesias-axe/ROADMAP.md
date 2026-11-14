@@ -24,10 +24,9 @@ Each phase ends with a check that can fail.
      ([analysis/HARDWARE.md](analysis/HARDWARE.md), "Firmware behaviour").
    - Left:
      - the key matrix and wheels (IC1 reads "no key" now);
-     - an 8279 model for the panel and display;
-     - real-time safety (the core allocates per event);
-     - MAME's source comes from the Ostrich checkout on kk2 (`MAME=`), not from this
-       repository yet.
+     - the 8279's display side (its writes come out as events, nothing reads them).
+   - Done in phase 4: the 8279's key FIFO (`key_in`), IC2's A/D inputs (`set_analog`), no
+     allocation while running (fixed queues), the MAME sources in `core/mame/`.
    - Settled in phase 3: the waveform-switch bits, the octave clock (IC2 port B), the
      shared-CV order, IC25 counters 1/2 (unused). MIDI reception was rewritten: the old
      line model lost about one byte in five.
@@ -47,8 +46,18 @@ Each phase ends with a check that can fail.
      The model reproduces it.
    - Still guesses, collected in `Tuning`: mixer taper and drive, sub level, HPF range.
    - Soft sync is not modelled yet (it plays as hard sync).
-4. **Plugin.** DPF like the Ostrich instruments: CLAP and VST3, Windows and Linux, standalone.
-   Core and voice run in real time.
+4. **Plugin** (first build 14.11.2026). DPF like the Ostrich instruments: CLAP and VST3,
+   Windows and Linux, standalone. Core and voice run in real time (about 22 % of one core
+   for 8 voices on kk2). `plugin/`, built with `make` and `make win` on kk2.
+   - The faders work the firmware's own edit mode: EDIT, the parameter, the PARA pot
+     (analysis/HARDWARE.md, "Panel"). A value lands within about 15 ms.
+   - The session keeps the battery RAM and the edit buffer (program + 45 bytes); a restore
+     boots, selects the program and replays the edits.
+   - Checked headless with `shared/tools/ostrich_clap_render.c`: boot, notes, a fader,
+     save and restore. Not yet in a DAW.
+   - Left: the owner's test in Cubase; the panel's look (owner's photo in `research/`);
+     the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels and TUNE as
+     controls.
    - Panel (owner, 14.11.2026): not a 1:1 copy. The AX-80 shows each parameter as a bar
      graph and sets the selected one with a knob. That maps well onto vertical faders, one
      per parameter, whose look can be refined later.
@@ -59,9 +68,15 @@ Each phase ends with a check that can fail.
      - The cassette interface could later load and save patch files, and maybe original tape
        dumps (WAV). The bits could be taken before they become audio. Owner's idea, to be
        checked when the plugin exists.
+     - Tape dumps to try it with: five WAVs of free patches (Jexus) in
+       `research/alesias-axe/Akai_AX_80/` (14.11.2026). The cleanest route is the unit's own
+       tape input in the core: the firmware loads them itself.
 5. **Tuning by ear.** A/B files against demos of factory presets and the publicsamples set. The
    owner's own recordings from the 1980s are for listening only, not for measuring.
 
 Open:
-- Which ROM/CEM revision is the default (MAME uses K).
-- Plugin codes (VST3 class id, CLAP id): fixed once, before the first build.
+- Which ROM/CEM revision is the default (MAME uses K; the plugin tries K, L, I).
+
+Fixed (14.11.2026, never change): VST3 brand/plugin `LgIp`/`LAx8`, CLAP id
+`de.logan-interplanetary.alesias-axe`, URI `urn:logan-interplanetary:alesias-axe`, the state
+keys `nvram`, `session`, `uisize`, and the parameter order in `plugin/AxeShared.hpp`.

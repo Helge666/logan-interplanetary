@@ -4,11 +4,12 @@
 //
 //   ax80_render <mask.bin> <program.ic4> <score.txt> <seconds> <out.wav> [nvram.bin]
 //
-// score.txt as for ax80_trace: "<time_s> <hex bytes...>" per line, '#' starts a comment.
+// score.txt: see tools/common/ax80_score.h (MIDI, panel keys, A/D inputs).
 // Output: 48 kHz, mono, 32-bit float.  AX80_TUNE="name=value,..." overrides Tuning fields.
 
 #include "ax80_core.h"
 #include "ax80_voice.h"
+#include "ax80_score.h"
 
 #include <cmath>
 #include <cstdio>
@@ -91,18 +92,7 @@ int main(int argc, char **argv)
 		if (nv.size() == alesias::AX80Core::kNvramBytes) core.loadNvram(nv.data(), nv.size());
 	}
 
-	std::ifstream score(argv[3]);
-	std::string line;
-	while (std::getline(score, line))
-	{
-		const auto hash = line.find('#');
-		if (hash != std::string::npos) line.resize(hash);
-		std::istringstream ls(line);
-		double t;
-		if (!(ls >> t)) continue;
-		std::string hex;
-		while (ls >> hex) core.midi_in(t, uint8_t(std::strtoul(hex.c_str(), nullptr, 16)));
-	}
+	const auto analog = load_score(argv[3], core);
 
 	alesias::Tuning tuning;
 	if (const char *spec = std::getenv("AX80_TUNE")) apply_tuning(tuning, spec);
@@ -112,11 +102,11 @@ int main(int argc, char **argv)
 	const double seconds = std::atof(argv[4]);
 	std::vector<float> out(size_t(seconds * kRate) / kBlock * kBlock);
 	core.power_on();
-	for (size_t i = 0; i < out.size(); i += kBlock)
-	{
-		core.run_until(double(i + kBlock) / kRate);
-		voices.render(&out[i], kBlock);
-	}
+	size_t i = 0;
+	run_score(core, analog, double(out.size()) / kRate, double(kBlock) / kRate, [&](double) {
+		if (i < out.size()) voices.render(&out[i], kBlock);
+		i += kBlock;
+	});
 
 	float peak = 0.0f;
 	for (float s : out) peak = std::max(peak, std::fabs(s));

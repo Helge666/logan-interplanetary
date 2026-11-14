@@ -10,8 +10,10 @@ what is particular to it. Read this file first, then the instrument's.
 | Folder | Instrument |
 |---|---|
 | `instruments/string-theory-2` | String Theory II: Hohner/Logan String Melody II (JUCE 8, CMake), formerly "Logan Runs" |
-| `instruments/alesias-axe` | Alesia's Axe: Akai AX-80 (research only) |
+| `instruments/alesias-axe` | Alesia's Axe: Akai AX-80 (DPF, Make; firmware + analog model) |
 | `tools/` | scripts for all instruments |
+| `shared/` | DPF building blocks and the CLAP render tool, copied from Ostrich |
+| `third_party/dpf` | the DPF fork, tag `logan-2` (submodule) |
 
 The sibling umbrella **Ostrich != Emu** (`C:\Users\helge\Apps\Ostrich-not-Emu`, repo
 `Helge666/ostrich-not-emu`) holds the instruments that run the unit's own firmware. Both share

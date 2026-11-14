@@ -96,6 +96,25 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
   - Programs 0x20-0x5F are the 64 user programs in battery RAM at 0xB800-0xC33F, which is IC5
     and then IC6.
   - 0x4B19 then applies the 45 parameters one by one, through the table at 0x4B3B.
+- **Panel (8279 keys, IC2's A/D).** Found by pressing keys in the core (phase 4):
+  - 0x40D7 polls the 8279 about 140 times a second: status 0x1061 (bits 0-2 = FIFO count),
+    then data 0x1060 & 0x3F. Codes 0x00-0x1F are the 32 number keys, 0x20-0x2F the function
+    keys (table at 0x40F9). 0x2E is EDIT: it sets VV:09 bit 3 and VV:02 = 0. Others seen:
+    0x28 VV:09 = 0x04, 0x29 VV:09 = 0x11, 0x2A VV:09 = 0x02, 0x2F VV:09 = 0x41; 0x22, 0x23,
+    0x24, 0x2D toggle bits of VV:0A; 0x26/0x27 change VV:01. Not yet matched to the panel's
+    names (owner's photo: MIDI, KEY TRANS, M.WHEEL OSC/VCF, TAPE, WRITE, CHORD MEMORY, HOLD,
+    A, B, PRESET, EDIT, DOWN/UP).
+  - In edit mode a number key selects parameter VV:02 = table 0xC509[key] (0x4167). The
+    table is the identity except where LFO SELECT (24) and EG SELECT (30) remap it: keys
+    20-23 edit LFO OSC-1 (20-23), OSC-2 (33-36) or VCF (37-40); keys 25-29 edit EG-1 (25-29)
+    or, with EG SELECT = VCF, EG-2 (41-45).
+  - The PARA pot is AN6 (read as CR2). 0x47EE reads it every fifth call, 14 times a second
+    (VV:49 counts); 0x4853 takes it only if it moved by 2 or more since the last reading
+    (VV:45). Then 0x47FC, in edit mode, stores clamp((AN6 >> 1) - 14, 0, 99) / step into
+    0xC342 + VV:02 and calls 0x4B19. The step per parameter is the table at 0x4826 (40 for
+    the 3-way switches, 30 for 4-way, 50 for on/off, 2 for OSC-2 FREQ RANGE, else 1).
+  - A program load (0x4AE5) ends edit mode (VV:09 &= 0x77). A power-on loads program 00;
+    the edit buffer in battery RAM is not kept.
 - **SysEx.** The F0 handler at 0x4ABB jumps to 0x5D01 only if the byte at 0x5D00 is 0xFF. In
   the stock I, K and L EPROMs that byte is preset data (0x63), so stock firmware ignores SysEx.
   The RAM preset `.syx` files need the I2/K2/L2 update. Patches therefore come from the factory

@@ -63,6 +63,12 @@ if ($Instruments.Count -eq 0) {
 }
 
 function Get-ProductName([string]$slug) {
+    # A DPF instrument: the binary's name is NAME in plugin\Makefile.
+    $mk = Join-Path $Root "instruments\$slug\plugin\Makefile"
+    if (Test-Path $mk) {
+        $line = Select-String -Path $mk -Pattern '^NAME\s*=\s*(\S+)' | Select-Object -First 1
+        if ($line) { return $line.Matches[0].Groups[1].Value }
+    }
     $cm = Join-Path $Root "instruments\$slug\src\plugin\CMakeLists.txt"
     if (-not (Test-Path $cm)) { return $null }
     $line = Select-String -Path $cm -Pattern 'PRODUCT_NAME\s+"([^"]+)"' | Select-Object -First 1

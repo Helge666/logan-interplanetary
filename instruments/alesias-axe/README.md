@@ -1,27 +1,42 @@
 # Alesia's Axe
 
-Planned emulation of the Akai AX-80 (1984, 8 voices) as a plugin. Part of
+Emulation of the Akai AX-80 (1984, 8 voices) as a plugin (VST3, CLAP, standalone). Part of
 [LOGAN Interplanetary](../../README.md). Until 14.11.2026 the research ran as "Logans AX".
 
-Status (14.11.2026): first sound, offline. The original firmware runs in `core/` and plays
-MIDI. `voice/` models the analog voices. `tools/ax80_trace` writes what the firmware sends
-to the voices as CSV, and `tools/ax80_render` writes a WAV. The analog values are still
-first guesses ([ROADMAP.md](ROADMAP.md), phase 3). The user supplies the ROMs (MAME's `ax80.zip`); none are in the
+Status (14.11.2026): first plugin build, not yet tried in a DAW. The original firmware runs in
+`core/` and plays MIDI. `voice/` models the analog voices. `plugin/` is the DPF plugin: one
+fader per program parameter, working the unit's own edit mode. `tools/ax80_trace` writes
+what the firmware sends to the voices as CSV, and `tools/ax80_render` writes a WAV. Some
+analog values are still guesses ([ROADMAP.md](ROADMAP.md), phases 3-5). The user supplies the ROMs (MAME's `ax80.zip`); none are in the
 repository. The research (service manual, schematics, links, notes) is kept outside the
 repository in `research/alesias-axe/` of the umbrella folder; `HIER_STARTEN.md` there is the
 starting point.
 
-Build, trace and render (Linux, on the build host):
+Build the plugin (on the build host; DPF is the submodule `third_party/dpf`):
 
 ```
-MAME=<path to a MAME source tree> bash tools/build_core.sh
+cd plugin
+make          # Linux: bin/AlesiasAxe.vst3, .clap, standalone
+make win      # Windows, cross-compiled with mingw-w64: bin-win/
+```
+
+On Windows, copy `bin-win/*` to `deploy/` and run `tools\install-plugins.ps1` once (it links
+the VST3 into Common Files). The plugin looks for MAME's `ax80.zip` (or the loose images) in
+`%PROGRAMDATA%\LOGAN Interplanetary\Alesias Axe\roms`, the other folders its status line
+names, or `$ALESIAS_AXE_ROMS`; CHOOSE FILE on the panel copies them there.
+
+Build, trace and render the core alone (Linux; the MAME sources it needs are in `core/mame/`):
+
+```
+bash tools/build_core.sh
 build-core/ax80_trace mask.bin ax-80k.ic4 score.txt 3 out.csv
 build-core/ax80_render mask.bin ax-80k.ic4 score.txt 3 out.wav
 ```
 
 `AX80_TUNE="mixerDrive=2,resMax=4"` overrides the analog guesses in `voice/ax80_voice.h`.
 
-A score line is `<seconds> <hex MIDI bytes>`, e.g. `1.0 90 3c 64`. Programs 00-1F are the 32
+A score line is `<seconds> <hex MIDI bytes>`, e.g. `1.0 90 3c 64`; `<seconds> key 2e`
+presses a panel key, `<seconds> an 6 80` sets an A/D input (`tools/common/ax80_score.h`). Programs 00-1F are the 32
 factory presets in the EPROM. Stock firmware ignores SysEx.
 
 ## What is known so far

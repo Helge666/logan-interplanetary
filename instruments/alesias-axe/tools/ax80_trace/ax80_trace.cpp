@@ -4,11 +4,11 @@
 //
 //   ax80_trace <mask.bin> <program.ic4> <score.txt> <seconds> [out.csv] [nvram.bin]
 //
-// score.txt: one MIDI message per line, "<time_s> <hex bytes...>", '#' starts a comment,
-// e.g. "1.0 90 3c 64".  out.csv: time,kind,index,value (kind: cv, ctr, mode, wave, port, kdc, clock).
+// score.txt: see tools/common/ax80_score.h (MIDI, panel keys, A/D inputs).  out.csv: time,kind,index,value (kind: cv, ctr, mode, wave, port, kdc, clock).
 // nvram.bin (4 KB): loaded before power-on if it exists, written back at the end.
 
 #include "ax80_core.h"
+#include "ax80_score.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -47,19 +47,7 @@ int main(int argc, char **argv)
 			core.loadNvram(nv.data(), nv.size());
 	}
 
-	std::ifstream score(argv[3]);
-	std::string line;
-	while (std::getline(score, line))
-	{
-		const auto hash = line.find('#');
-		if (hash != std::string::npos) line.resize(hash);
-		std::istringstream ls(line);
-		double t;
-		if (!(ls >> t)) continue;
-		std::string hex;
-		while (ls >> hex)
-			core.midi_in(t, uint8_t(std::strtoul(hex.c_str(), nullptr, 16)));
-	}
+	const auto analog = load_score(argv[3], core);
 
 	FILE *out = argc > 5 ? std::fopen(argv[5], "w") : stdout;
 	if (!out) { std::perror(argv[5]); return 1; }
@@ -105,7 +93,7 @@ int main(int argc, char **argv)
 	}
 
 	core.power_on();
-	core.run_until(std::atof(argv[4]));
+	run_score(core, analog, std::atof(argv[4]), 0.001, [](double) { });
 
 	if (out != stdout) std::fclose(out);
 	if (nvpath)

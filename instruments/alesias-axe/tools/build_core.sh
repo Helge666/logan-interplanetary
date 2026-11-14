@@ -3,17 +3,24 @@
 #
 # Build AX80Core (core/) against MAME's uPD7810 sources, the voice model (voice/), and the
 # ax80_trace and ax80_render tools.
-# MAME is not part of this repository yet: point MAME at a checkout (default: the one in the
-# Ostrich working copy on the build host).  Run from instruments/alesias-axe.
+# The MAME sources are in core/mame (MAME=<path> takes them from a full MAME tree instead).
+# OUT is the build folder; CXX and AR may name a cross compiler (the plugin's "make win").
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-MAME="${MAME:-/data/coding/Ostrich-not-Emu/ostrich-not-emu/third_party/mame}"
+MAME="${MAME:-$HERE/core/mame}"
 OUT="${OUT:-$HERE/build-core}"
 CXX="${CXX:-g++}"
+AR="${AR:-ar}"
 mkdir -p "$OUT/obj"
 
-INCS=(-I "$HERE/core/compat" -I "$HERE/core" -I "$HERE/voice" -I "$MAME/src/devices" -I "$MAME/src/lib/util" -I "$MAME/src/osd")
-FLAGS=(-std=c++20 -O2 -g -Wall -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -fno-strict-aliasing -fPIC)
+INCS=(-I "$HERE/core/compat" -I "$HERE/core" -I "$HERE/voice" -I "$HERE/tools/common" -I "$MAME/src/devices" -I "$MAME/src/lib/util" -I "$MAME/src/osd")
+FLAGS=(-std=c++20 -O2 -g -Wall -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -fno-strict-aliasing)
+# mingw-w64 (Ostrich's flags): POSIX threads, a stack aligned for SSE in callbacks from the
+# host, C99 printf.  Elsewhere position-independent code for the plugin's shared objects.
+case "$("$CXX" -dumpmachine)" in
+  *mingw*|*windows*) FLAGS+=(-posix -mstackrealign -D__USE_MINGW_ANSI_STDIO=1); EXE=.exe ;;
+  *) FLAGS+=(-fPIC); EXE= ;;
+esac
 
 SOURCES=(
   "$MAME/src/devices/cpu/upd7810/upd7810.cpp"
@@ -39,7 +46,12 @@ for s in "${SOURCES[@]}"; do
 done
 for j in $(jobs -p); do wait "$j" || FAIL=1; done
 if [ -n "${FAIL:-}" ]; then echo "build failed" >&2; exit 1; fi
-ar rcs "$OUT/libax80core.a" "${OBJS[@]}"
-nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_trace/ax80_trace.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_trace"
-nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_render/ax80_render.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_render"
+# Archive only when an object changed: a newer library makes the plugin's Makefile relink.
+LIB="$OUT/libax80core.a"
+STALE=0; [ -f "$LIB" ] || STALE=1
+for o in "${OBJS[@]}"; do [ "$o" -nt "$LIB" ] && STALE=1; done
+if [ $STALE = 1 ]; then rm -f "$LIB"; "$AR" rcs "$LIB" "${OBJS[@]}"; fi
+if [ -n "${LIB_ONLY:-}" ]; then echo "built $OUT/libax80core.a"; exit 0; fi
+nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_trace/ax80_trace.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_trace$EXE"
+nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_render/ax80_render.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_render$EXE"
 echo "built $OUT/ax80_trace and ax80_render"

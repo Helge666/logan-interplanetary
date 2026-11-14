@@ -11,11 +11,12 @@
       - the waveform switches (IC9 port C) and the other port writes.
     The analog voice itself is NOT here; it consumes these events (phase 3).
 
-    The hardware this mirrors: analysis/HARDWARE.md.  Not modelled yet: the 8279 panel
-    controller (reads return "nothing pressed"), the display, the cassette interface.
+    The hardware this mirrors: analysis/HARDWARE.md.  The 8279 panel controller is modelled
+    as far as its key FIFO goes (key_in); its display writes come out as KDC events.  Not
+    modelled: the cassette interface.
 
-    THREADING: not real-time safe yet (it allocates in the event log).  Phase 2 uses it
-    offline only.
+    THREADING: run_until(), midi_in(), key_in() and set_analog() allocate nothing and take
+    no locks, so they may run on the audio thread.  Call them all from one thread.
 ***************************************************************************************/
 
 #ifndef ALESIAS_AXE_AX80_CORE_H
@@ -77,6 +78,15 @@ public:
 	/// 384 us at most (the receiver's 8N2 frame, see ax80_core.cpp).
 	void midi_in(double time, uint8_t byte);
 
+	/// Queue a panel key for the 8279 at `time`: 0x00-0x1F the 32 number keys, 0x20-0x2F
+	/// the function keys (firmware table at 0x40F9).  Keys arrive in order.
+	void key_in(double time, uint8_t code);
+
+	/// IC2's A/D inputs (0..255): AN0 bend up, AN1 bend down, AN2 bend width, AN3/AN4
+	/// modulation, AN5 modulation width, AN6 PARA (data-entry pot), AN7 TUNE.
+	void set_analog(int channel, uint8_t value);
+	uint8_t analog(int channel) const;
+
 	/// Run the machine until `time` (seconds since power-on).
 	void run_until(double time);
 	double now() const;
@@ -90,6 +100,7 @@ public:
 	void set_pc_hook(int cpu, std::function<void(uint16_t pc)> hook);
 	/// Debugging: read a byte as CPU 0 or 1 sees it (internal RAM included).
 	uint8_t peek(int cpu, uint16_t address) const;
+	void poke(int cpu, uint16_t address, uint8_t value);
 
 	/// Last value written to each CV / counter, for quick checks.
 	uint16_t cv(int mux, int channel) const;

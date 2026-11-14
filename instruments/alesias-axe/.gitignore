@@ -5,3 +5,7 @@ build-core/
 *.ic4
 *.syx
 *.zip
+# Build output of the plugin (plugin/Makefile)
+plugin/bin/
+plugin/bin-win/
+plugin/build-win/

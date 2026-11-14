@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <deque>
 #include <vector>
 
 namespace alesias {
@@ -50,6 +49,29 @@ struct pit8253
 // call returns the next sample of that sequence (12 per byte, 384 us), which is exact for
 // every phase of the CPU clock.  Bytes wait in the queue until their time has come.
 constexpr int kMidiSamplesPerByte = 12;
+
+/// A fixed queue of bytes stamped with the time they become due; it never allocates.
+/// push() drops the byte when full (4096 entries: seconds of dense MIDI).
+struct timed_queue
+{
+	struct item { double time; u8 data; };
+	static constexpr int kSize = 4096;
+	item buf[kSize];
+	int head = 0, count = 0;
+
+	bool empty() const { return count == 0; }
+	const item &front() const { return buf[head]; }
+	const item &back() const { return buf[(head + count - 1) % kSize]; }
+	void pop() { head = (head + 1) % kSize; count--; }
+	bool push(double t, u8 d)
+	{
+		if (count == kSize) return false;
+		buf[(head + count) % kSize] = { t, d };
+		count++;
+		return true;
+	}
+	void clear() { head = count = 0; }
+};
 
 } // namespace
 
@@ -89,9 +111,19 @@ struct AX80Core::Impl
 	u8  key_sel = 0xff;                    // sub PC -> keyboard rows
 	u8  keys[8] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 
+	// --- panel ---------------------------------------------------------------------------
+	// IC2's A/D inputs (schematic 850313A, voltages measured with nothing touched):
+	// AN0 bend up, AN1 bend down, AN2 bend width, AN3/AN4 modulation (4.5 V at rest),
+	// AN5 modulation width, AN6 PARA (the data-entry pot), AN7 TUNE (2.2 V).
+	u8  an_main[8] = { 0x00, 0x00, 0x00, 0xe6, 0xe6, 0x00, 0x00, 0x70 };
+	// 8279 keyboard FIFO (8 deep in the chip).  Keys wait in `key_queue` until due.
+	timed_queue key_queue;
+	u8  kdc_fifo[8] = {};
+	int kdc_count = 0;
+	void kdc_update();
+
 	// --- MIDI in ---------------------------------------------------------------------------
-	struct midi_byte { double start; u8 data; };
-	std::deque<midi_byte> midi;
+	timed_queue midi;
 	int rx_bit = -1;                       // -1: line idle; else the next sample of rx_byte
 	u8  rx_byte = 0;
 
@@ -176,7 +208,15 @@ u8 AX80Core::Impl::io_r(offs_t a)
 	if (a >= 0x1000 && a < 0x1060)
 		return 0x00;                         // counter read-back: not used so far
 	if (a >= 0x1060 && a < 0x1070)
-		return (a & 1) ? 0x00 : 0xff;        // 8279: status "FIFO empty", data
+	{
+		// 8279, keyboard mode: status bits 0-2 = FIFO count; data pops the oldest code.
+		kdc_update();
+		if (a & 1) return u8(kdc_count);
+		if (kdc_count == 0) return 0xff;
+		const u8 code = kdc_fifo[0];
+		std::memmove(kdc_fifo, kdc_fifo + 1, size_t(--kdc_count));
+		return code;
+	}
 	if (a >= 0x1070 && a < 0x1080)
 		return ic10[a & 3];
 	if (a >= 0x2000 && a < 0x3000)
@@ -295,14 +335,25 @@ void AX80Core::Impl::pit_w(int chip, int reg, u8 d)
     MIDI: the line level at RXD, from the queued bytes
 ***************************************************************************************/
 
+void AX80Core::Impl::kdc_update()
+{
+	// Due key presses enter the FIFO; a full FIFO keeps them waiting (the chip would set
+	// its overrun flag; the firmware polls often enough that this does not happen).
+	while (!key_queue.empty() && key_queue.front().time <= time() && kdc_count < 8)
+	{
+		kdc_fifo[kdc_count++] = key_queue.front().data;
+		key_queue.pop();
+	}
+}
+
 int AX80Core::Impl::rxd()
 {
 	if (rx_bit < 0)
 	{
-		if (midi.empty() || midi.front().start > time())
+		if (midi.empty() || midi.front().time > time())
 			return 1;
 		rx_byte = midi.front().data;
-		midi.pop_front();
+		midi.pop();
 		rx_bit = 0;
 		return 0;                            // the sample that detects the start bit
 	}
@@ -330,10 +381,9 @@ void AX80Core::Impl::wire()
 	// Port B selects the clock of each DCO group (octave), see Event::CLOCK.
 	maincpu.pb_out_cb().set([this](u8 d) { emit(Event::CLOCK, 0, d); });
 	maincpu.rxd_func().set([this]() { return rxd(); });
-	// IC2's A/D: the jack board (tape, memory protect, sustain, program up) as measured
-	// with nothing plugged in (schematic voltages: AN3, AN4 4.5 V, AN7 2.2 V).
+	// IC2's A/D: wheels and panel pots, see an_main.
 	for (int i = 0; i < 8; i++)
-		maincpu.an(i).set([i]() -> u8 { return i == 3 || i == 4 ? 0xe6 : i == 7 ? 0x70 : 0x00; });
+		maincpu.an(i).set([this, i]() -> u8 { return an_main[i]; });
 
 	// Sub CPU (IC1).  PC5 high: it stays in the mask ROM as the key assigner.
 	subcpu.pc_in_cb().set([]() -> u8 { return 0x20; });
@@ -351,7 +401,7 @@ void AX80Core::Impl::wire()
 		latch = d;
 		maincpu.set_line(UPD7810_INTF2, BIT(d, 7) ? CLEAR_LINE : ASSERT_LINE);
 	});
-	// Wheels and pots at rest: bend and modulation at zero, the others mid-way.
+	// IC1's A/D inputs are not connected on the schematic; these values are from phase 2.
 	for (int i = 0; i < 8; i++)
 		subcpu.an(i).set([i]() -> u8 { return i < 2 || i == 3 ? 0x00 : 0x80; });
 }
@@ -407,8 +457,22 @@ void AX80Core::power_on()
 void AX80Core::midi_in(double time, uint8_t byte)
 {
 	// Keep the queue in time order: a byte never arrives before the one queued before it.
-	const double start = m->midi.empty() ? time : std::max(time, m->midi.back().start);
-	m->midi.push_back({ start, byte });
+	const double start = m->midi.empty() ? time : std::max(time, m->midi.back().time);
+	m->midi.push(start, byte);
+}
+
+void AX80Core::key_in(double time, uint8_t code)
+{
+	const double t = m->key_queue.empty() ? time : std::max(time, m->key_queue.back().time);
+	m->key_queue.push(t, code);
+}
+
+void AX80Core::set_analog(int channel, uint8_t value) { m->an_main[channel & 7] = value; }
+uint8_t AX80Core::analog(int channel) const { return m->an_main[channel & 7]; }
+
+void AX80Core::poke(int cpu, uint16_t address, uint8_t value)
+{
+	(cpu ? m->sub_space : m->main_space).write_byte(address, value);
 }
 
 double AX80Core::now() const { return m->time(); }
