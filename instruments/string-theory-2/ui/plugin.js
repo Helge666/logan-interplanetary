@@ -50,8 +50,9 @@ const BAR = [
     { id: "backdrop", label: "Backdrop", kind: "choice" } ] },
 ];
 
-// Backdrops under the instrument (Helge's velvets, graphics/*_velvet_background.png scaled to 2560 x 950). They are
-// mirrored around the instrument and share its frame, so they are stretched to exactly the photo's rectangle.
+// Backdrops under the instrument (Helge's velvets, scaled to 2560 x 950 from *_velvet_background.png, kept outside
+// the repository in research/string-theory-2/graphics). They are mirrored around the instrument and share its
+// frame, so they are stretched to exactly the photo's rectangle.
 const BACKDROPS = [null, "gui/assets/velvet-blue.jpg", "gui/assets/velvet-red.jpg"];
 function applyBackdrop() {
   const p = P.get("backdrop"), index = Math.round((p?.value ?? 0) * (BACKDROPS.length - 1));

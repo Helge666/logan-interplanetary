@@ -16,12 +16,12 @@
 //
 // Bridge to ui/plugin.js: native functions loganHello / loganSet / loganGesture / loganNote; a 30 Hz timer
 // pushes changed parameters ("loganParams") and the held keys ("loganKeys") to the page.
-class LoganRunsEditor final : public juce::AudioProcessorEditor,
+class StringTheoryEditor final : public juce::AudioProcessorEditor,
                               private juce::Timer
 {
 public:
-    explicit LoganRunsEditor (LoganRunsProcessor&);
-    ~LoganRunsEditor() override;
+    explicit StringTheoryEditor (StringTheoryProcessor&);
+    ~StringTheoryEditor() override;
 
     void resized() override;
 
@@ -45,10 +45,10 @@ private:
     int sentLowestNote = -1;
 #endif
 
-    LoganRunsProcessor& processor;
+    StringTheoryProcessor& processor;
     std::unique_ptr<juce::GenericAudioProcessorEditor> generic;
     std::unique_ptr<juce::MidiKeyboardComponent> keyboard;
     juce::ComboBox presets;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoganRunsEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StringTheoryEditor)
 };

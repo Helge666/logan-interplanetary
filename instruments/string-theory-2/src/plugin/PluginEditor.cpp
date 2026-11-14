@@ -13,7 +13,7 @@ constexpr int kDefaultWidth = 1200;
 constexpr double kAspect = 1.0 / (759.0 / 2048.0 + 0.048);
 } // namespace
 
-LoganRunsEditor::LoganRunsEditor (LoganRunsProcessor& p)
+StringTheoryEditor::StringTheoryEditor (StringTheoryProcessor& p)
     : AudioProcessorEditor (p),
       processor (p)
 {
@@ -39,7 +39,7 @@ LoganRunsEditor::LoganRunsEditor (LoganRunsProcessor& p)
     buildFallbackEditor();
 }
 
-LoganRunsEditor::~LoganRunsEditor()
+StringTheoryEditor::~StringTheoryEditor()
 {
     stopTimer();
 #if LOGAN_WEB_UI
@@ -47,7 +47,7 @@ LoganRunsEditor::~LoganRunsEditor()
 #endif
 }
 
-void LoganRunsEditor::buildFallbackEditor()
+void StringTheoryEditor::buildFallbackEditor()
 {
     generic = std::make_unique<juce::GenericAudioProcessorEditor> (processor);
     keyboard = std::make_unique<juce::MidiKeyboardComponent> (processor.getKeyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard);
@@ -62,7 +62,7 @@ void LoganRunsEditor::buildFallbackEditor()
     setSize (720, 350);
 }
 
-void LoganRunsEditor::resized()
+void StringTheoryEditor::resized()
 {
     auto area = getLocalBounds();
 #if LOGAN_WEB_UI
@@ -77,7 +77,7 @@ void LoganRunsEditor::resized()
     generic->setBounds (area);
 }
 
-void LoganRunsEditor::timerCallback()
+void StringTheoryEditor::timerCallback()
 {
 #if LOGAN_WEB_UI
     if (web == nullptr || ! pageReady)
@@ -124,7 +124,7 @@ void LoganRunsEditor::timerCallback()
 }
 
 #if LOGAN_WEB_UI
-juce::WebBrowserComponent::Options LoganRunsEditor::webOptions()
+juce::WebBrowserComponent::Options StringTheoryEditor::webOptions()
 {
     using Options = juce::WebBrowserComponent::Options;
     auto options = Options {}
@@ -191,13 +191,13 @@ juce::WebBrowserComponent::Options LoganRunsEditor::webOptions()
     options = options.withBackend (Options::Backend::webview2)
                   .withWinWebView2Options (Options::WinWebView2 {}
                                                .withUserDataFolder (juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                                                        .getChildFile ("LoganRuns-WebView2"))
+                                                                        .getChildFile ("StringTheory2-WebView2"))
                                                .withBackgroundColour (juce::Colours::black));
    #endif
     return options;
 }
 
-std::optional<juce::WebBrowserComponent::Resource> LoganRunsEditor::resource (const juce::String& url)
+std::optional<juce::WebBrowserComponent::Resource> StringTheoryEditor::resource (const juce::String& url)
 {
     // Files are embedded flat and looked up by file name (all names in ui/ are unique).
     auto path = url.upToFirstOccurrenceOf ("?", false, false);
@@ -225,7 +225,7 @@ std::optional<juce::WebBrowserComponent::Resource> LoganRunsEditor::resource (co
     return std::nullopt;
 }
 
-juce::var LoganRunsEditor::helloPayload()
+juce::var StringTheoryEditor::helloPayload()
 {
     juce::Array<juce::var> list;
     for (size_t i = 0; i < params.size(); ++i)
@@ -257,7 +257,7 @@ juce::var LoganRunsEditor::helloPayload()
     return juce::var (o);
 }
 
-juce::RangedAudioParameter* LoganRunsEditor::parameter (const juce::String& id) const
+juce::RangedAudioParameter* StringTheoryEditor::parameter (const juce::String& id) const
 {
     for (auto* p : params)
         if (p->getParameterID() == id)
@@ -265,7 +265,7 @@ juce::RangedAudioParameter* LoganRunsEditor::parameter (const juce::String& id) 
     return nullptr;
 }
 
-void LoganRunsEditor::endAllGestures()
+void StringTheoryEditor::endAllGestures()
 {
     for (auto* p : gestures)
         p->endChangeGesture();

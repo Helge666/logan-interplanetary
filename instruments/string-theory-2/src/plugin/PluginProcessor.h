@@ -7,10 +7,10 @@
 
 #include <vector>
 
-class LoganRunsProcessor final : public juce::AudioProcessor
+class StringTheoryProcessor final : public juce::AudioProcessor
 {
 public:
-    LoganRunsProcessor();
+    StringTheoryProcessor();
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -53,5 +53,5 @@ private:
     std::vector<float> scratchA, scratchB;
     int currentProgram = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LoganRunsProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StringTheoryProcessor)
 };

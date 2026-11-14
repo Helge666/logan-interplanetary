@@ -4,8 +4,10 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 
-LoganRunsProcessor::LoganRunsProcessor()
+StringTheoryProcessor::StringTheoryProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      // "LoganRuns" is the type of the saved state (the name before String Theory II).
+      // Never change it: projects saved with older builds would no longer load their settings.
       state (*this, nullptr, "LoganRuns", logan::param::createLayout())
 {
     auto p2 = engine2.getParams();
@@ -13,7 +15,7 @@ LoganRunsProcessor::LoganRunsProcessor()
     engine2.setParams (p2);
 }
 
-void LoganRunsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void StringTheoryProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     outputGain.reset (sampleRate, 0.02);
     updateEngineParams();
@@ -24,12 +26,12 @@ void LoganRunsProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     outputGain.setCurrentAndTargetValue (outputGain.getTargetValue());
 }
 
-int LoganRunsProcessor::getNumPrograms()
+int StringTheoryProcessor::getNumPrograms()
 {
     return (int) logan::presets::kNames.size();
 }
 
-void LoganRunsProcessor::setCurrentProgram (int index)
+void StringTheoryProcessor::setCurrentProgram (int index)
 {
     if (index < 0 || index >= getNumPrograms())
         return;
@@ -37,18 +39,18 @@ void LoganRunsProcessor::setCurrentProgram (int index)
     logan::presets::apply (state, index);
 }
 
-const juce::String LoganRunsProcessor::getProgramName (int index)
+const juce::String StringTheoryProcessor::getProgramName (int index)
 {
     return index >= 0 && index < getNumPrograms() ? juce::String (logan::presets::kNames[(size_t) index]) : juce::String();
 }
 
-bool LoganRunsProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool StringTheoryProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
     return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
 }
 
-void LoganRunsProcessor::updateEngineParams()
+void StringTheoryProcessor::updateEngineParams()
 {
     auto p = engine.getParams();
     p.lowestNote = 12 * (static_cast<int> (*state.getRawParameterValue (logan::param::octave)) + 2);
@@ -98,7 +100,7 @@ void LoganRunsProcessor::updateEngineParams()
         state.getRawParameterValue (logan::param::masterVolume)->load(), -60.0f));
 }
 
-void LoganRunsProcessor::handleMidi (const juce::MidiMessage& m)
+void StringTheoryProcessor::handleMidi (const juce::MidiMessage& m)
 {
     for (auto* e : { &engine, &engine2 })
     {
@@ -111,7 +113,7 @@ void LoganRunsProcessor::handleMidi (const juce::MidiMessage& m)
     }
 }
 
-void LoganRunsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void StringTheoryProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     updateEngineParams();
@@ -161,12 +163,12 @@ void LoganRunsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     outputGain.applyGain (buffer, numSamples);
 }
 
-juce::AudioProcessorEditor* LoganRunsProcessor::createEditor()
+juce::AudioProcessorEditor* StringTheoryProcessor::createEditor()
 {
-    return new LoganRunsEditor (*this);
+    return new StringTheoryEditor (*this);
 }
 
-void LoganRunsProcessor::getStateInformation (juce::MemoryBlock& destData)
+void StringTheoryProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto tree = state.copyState();
     tree.setProperty ("program", currentProgram, nullptr);
@@ -174,7 +176,7 @@ void LoganRunsProcessor::getStateInformation (juce::MemoryBlock& destData)
         copyXmlToBinary (*xml, destData);
 }
 
-void LoganRunsProcessor::setStateInformation (const void* data, int sizeInBytes)
+void StringTheoryProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes); xml != nullptr && xml->hasTagName (state.state.getType()))
     {
@@ -186,5 +188,5 @@ void LoganRunsProcessor::setStateInformation (const void* data, int sizeInBytes)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new LoganRunsProcessor();
+    return new StringTheoryProcessor();
 }

@@ -14,7 +14,7 @@ from ab_bands import CENTERS, bands  # noqa: E402
 from modulation import track  # noqa: E402
 from scipy.io import wavfile  # noqa: E402
 
-REC = "../audio/Cello_w_ensemble_variations.wav"
+REC = "../../../../research/string-theory-2/audio/Cello_w_ensemble_variations.wav"
 SEGS = {"O": (1.0, 4.2), "ACC": (6.4, 9.6), "SOLO": (11.4, 14.8), "ORCH": (16.6, 20.3), "ORGAN": (22.4, 26.4)}
 PARTS_REC = [130.81, 261.63, 523.25, 1046.5, 2093.0]
 

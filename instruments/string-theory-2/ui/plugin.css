@@ -159,13 +159,13 @@ body {
 .menu-item.current::before { content: "\2713"; position: absolute; left: .45rem; }
 
 .brand {
-  width: 9.5rem;
+  width: 12.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .35rem;
   font-size: .95rem;
-  letter-spacing: .22rem;
+  letter-spacing: .16rem;
   color: var(--text);
   border-left: 1px solid var(--bar-line);
 }

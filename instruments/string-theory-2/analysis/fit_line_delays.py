@@ -15,7 +15,7 @@ from scipy.special import j0
 sys.path.insert(0, ".")
 from orch_partials import partials  # noqa: E402
 
-REC = "../audio/Cello_w_ensemble_variations.wav"
+REC = "../../../../research/string-theory-2/audio/Cello_w_ensemble_variations.wav"
 F0S = [130.81, 164.66, 195.84]
 A_S, A_F = 0.71e-3, 0.31e-3
 

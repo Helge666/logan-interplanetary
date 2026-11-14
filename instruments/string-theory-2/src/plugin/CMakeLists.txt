@@ -6,10 +6,12 @@ else()
     set(LOGAN_VST3_COPY_DIR "$ENV{HOME}/.vst3")
 endif()
 
-juce_add_plugin(LoganRuns
-    PRODUCT_NAME "Logan Runs"
-    COMPANY_NAME "Logan Runs"
-    BUNDLE_ID "de.loganruns.plugin"
+juce_add_plugin(StringTheory2
+    PRODUCT_NAME "String Theory II"
+    COMPANY_NAME "LOGAN Interplanetary"
+    BUNDLE_ID "de.loganinterplanetary.stringtheory2"
+    # The two codes make the VST3 class id: never change them, hosts and saved projects find the
+    # plugin by it (projects saved with "Logan Runs" use it).
     PLUGIN_MANUFACTURER_CODE Lgrs
     PLUGIN_CODE Lgr1
     FORMATS VST3 Standalone
@@ -24,7 +26,7 @@ juce_add_plugin(LoganRuns
     NEEDS_WEBVIEW2 ${LOGAN_WEB_UI}
     NEEDS_WEB_BROWSER ${LOGAN_WEB_UI})
 
-target_sources(LoganRuns PRIVATE
+target_sources(StringTheory2 PRIVATE
     PluginProcessor.cpp
     PluginEditor.cpp
     Parameters.cpp
@@ -37,19 +39,19 @@ if(LOGAN_WEB_UI)
         ${LOGAN_UI_FILES}
         "${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/index.js"
         "${juce_SOURCE_DIR}/modules/juce_gui_extra/native/javascript/check_native_interop.js")
-    target_link_libraries(LoganRuns PRIVATE LoganUiData)
+    target_link_libraries(StringTheory2 PRIVATE LoganUiData)
     if(WIN32)
-        target_compile_definitions(LoganRuns PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+        target_compile_definitions(StringTheory2 PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
     endif()
 endif()
 
-target_compile_definitions(LoganRuns PUBLIC
+target_compile_definitions(StringTheory2 PUBLIC
     JUCE_WEB_BROWSER=$<BOOL:${LOGAN_WEB_UI}>
     LOGAN_WEB_UI=$<BOOL:${LOGAN_WEB_UI}>
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
-target_link_libraries(LoganRuns
+target_link_libraries(StringTheory2
     PRIVATE
         logan_dsp
         juce::juce_audio_utils
