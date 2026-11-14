@@ -74,6 +74,47 @@ IC17). Their purpose (fine tune and bend by swallowing pulses?) is **(open)**.
 Each voice returns a **GATE** line to its DCO2 counter's gate input. In mode 3, a rising gate
 reloads the counter. So hard sync restarts DCO2's counter at DCO1's edge, not only its ramp.
 
+## Firmware behaviour (rev K, seen in the phase 2 trace)
+
+Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` reproduces it.
+
+- **MIDI in.**
+  - The serial interrupt (mask ROM 0x0028 → 0x4028) runs 0x491E, which puts RXB into a
+    64-byte ring at 0xC46F; 0xF1 marks an empty slot.
+  - The main loop's parser at 0x4936 dispatches on the status nibble (table at 0x4974).
+  - Note on is 0x54CF, note off is 0x569C. The receive channel is at 0xFF26 (0 = channel 1).
+- **UART.** The firmware sets 8 data bits and *two* stop bits (SML 0xCF, ×64, clock from the
+  timer flip-flop). MIDI sends one stop bit. MAME's receiver waits for all eleven bit times, so
+  back-to-back bytes would slip. The real chip resynchronises on the next start bit. The core
+  spaces incoming bytes by eleven bit times, which gives the same result.
+- **Programs.** 0x4AE5 copies program `VV:00` (45 bytes) into the edit buffer at 0xC342.
+  - Programs 0x00-0x1F are the 32 factory presets in the EPROM at 0x5A60.
+  - Programs 0x20-0x5F are the 64 user programs in battery RAM at 0xB800-0xC33F, which is IC5
+    and then IC6.
+  - 0x4B19 then applies the 45 parameters one by one, through the table at 0x4B3B.
+- **SysEx.** The F0 handler at 0x4ABB jumps to 0x5D01 only if the byte at 0x5D00 is 0xFF. In
+  the stock I, K and L EPROMs that byte is preset data (0x63), so stock firmware ignores SysEx.
+  The RAM preset `.syx` files need the I2/K2/L2 update. Patches therefore come from the factory
+  ROM, or from a battery-RAM image.
+- **Waveform switches.** IC9 port C is written at 0x4BD4 when a program is loaded, and not
+  while notes play.
+  - Values seen: program 00 gives 0x00, 05 gives 0x09, 10 gives 0x19.
+  - Which bit is which switch (HARD, SOFT, DCO1 saw/pulse, DCO2 saw/pulse, SUB) is **(open)**.
+    It can be read from the patch bytes against the port value.
+- **Refresh.**
+  - The per-voice CVs (mux 0, 1, 3, 4) are refreshed about every 15 ms (66 Hz).
+  - The shared CVs (mux 2) are refreshed about every 7.5 ms (132 Hz).
+  - The DCO1 divisors are rewritten every 15 ms while an LFO moves them.
+- **LFO (factory preset 6, program 05).**
+  - Vibrato at about 6.6 Hz, ±0.7 % on the DCO1 divisor (6241-6332 around 6286 for C4).
+  - The DCO1 KB-CV moves in step with it, on every voice, held or not.
+  - The PW CV (mux 2 ch 0) sweeps slowly.
+- **Note on.**
+  - The voice's counter is loaded with 2 for about 0.6 ms, then with its divisor. This
+    probably restarts the phase.
+  - DCO2 got 4182 against DCO1's 6286 for this patch, a fifth up.
+  - The VCA and VCF CVs rise and fall with the envelopes and release after note off.
+
 ## Voice board (voice 1; voices 2-8 are the same, IC2nn-IC8nn)
 
 Per voice inputs: DCO-1, DCO-2 (counter squares), DCO-1 KB-CV, DCO-2 KB-CV, VCF, VCA. Output:

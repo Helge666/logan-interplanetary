@@ -15,12 +15,22 @@ Each phase ends with a check that can fail.
      - the D/A scale;
      - the order of the shared CVs;
      - what IC25's counters 1/2 do.
-2. **Firmware core, no sound.** The machine is built from MAME's devices: µPD7811 x2, 8253 x6,
-   8255 x2, 8279, the CPU latch between them, and the S/H bank as 40 registers. It runs without
-   the MAME framework, like Ostrich 220's core (`plugin/compat/emu.h`), copied and adapted.
-   - MIDI in, then the key matrix and wheels.
-   - Output: a trace of each CV and each counter divisor over time.
-   - Check: a factory patch plays and the trace shows plausible envelopes, LFO and pitch.
+2. **Firmware core, no sound** (check passed 14.11.2026). `core/` (AX80Core) runs both
+   µPD7811s on MAME's core without the MAME framework. `core/compat/` is copied from
+   Ostrich 220 and extended. The 8253s, IC9, the CPU latch and the 40 S/H registers are
+   modelled. `tools/build_core.sh` builds it and `tools/ax80_trace` (score in, CSV out).
+   - Done: MIDI in. Factory preset 6 plays C4 at the right divisor, with the vibrato LFO,
+     the PW sweep, and the VCA/VCF envelopes, release included
+     ([analysis/HARDWARE.md](analysis/HARDWARE.md), "Firmware behaviour").
+   - Left:
+     - the key matrix and wheels (IC1 reads "no key" now);
+     - an 8279 model for the panel and display;
+     - the bit order of the waveform switches;
+     - the D/A scale and the shared-CV order;
+     - IC25 counters 1/2;
+     - real-time safety (the core allocates per event);
+     - MAME's source comes from the Ostrich checkout on kk2 (`MAME=`), not from this
+       repository yet.
 3. **Voice model, offline.** Turn the trace into sound: counters → ramps → slice/sync/sub →
    CEM3372 (start from MAME's model) → VCA → sum → HPF.
    - A renderer like `logan_render` (score in, WAV out).

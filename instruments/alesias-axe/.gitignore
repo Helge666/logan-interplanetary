@@ -1,0 +1,7 @@
+# Build output of tools/build_core.sh
+build-core/
+# ROMs, NVRAM images, SysEx and traces stay outside the repository
+*.bin
+*.ic4
+*.syx
+*.zip

@@ -1,0 +1,103 @@
+// license:BSD-3-Clause
+// copyright-holders:Helge Thorsten Kautz
+/***************************************************************************************
+    AX80Core -- the Akai AX-80's control side, with no MAME framework around it
+
+    MAME's uPD7811 core, compiled against compat/ (copied from Ostrich 220 and extended),
+    runs both CPUs on the original mask ROM and program EPROM.  Everything the firmware
+    sends to the analog voice board is captured as events:
+      - the 40 sample-and-hold CVs (16-bit D/A value, mux and channel),
+      - the 18 counters of the six 8253s (mode and divisor),
+      - the waveform switches (IC9 port C) and the other port writes.
+    The analog voice itself is NOT here; it consumes these events (phase 3).
+
+    The hardware this mirrors: analysis/HARDWARE.md.  Not modelled yet: the 8279 panel
+    controller (reads return "nothing pressed"), the display, the cassette interface.
+
+    THREADING: not real-time safe yet (it allocates in the event log).  Phase 2 uses it
+    offline only.
+***************************************************************************************/
+
+#ifndef ALESIAS_AXE_AX80_CORE_H
+#define ALESIAS_AXE_AX80_CORE_H
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+
+namespace alesias {
+
+inline constexpr size_t kMaskRomBytes    = 0x1000;  ///< uPD7811 internal ROM, both CPUs
+inline constexpr size_t kProgramRomBytes = 0x2000;  ///< IC4, revision I, K or L
+inline constexpr double kCpuClockHz      = 12.0e6;
+
+/// One thing the firmware did to the analog side.
+struct Event
+{
+	enum Kind : uint8_t
+	{
+		CV,         ///< index = mux * 8 + channel (mux 0..4), value = 16-bit D/A word
+		COUNTER,    ///< index = chip * 3 + counter (0..17), value = 16-bit divisor
+		COUNTER_MODE, ///< index as COUNTER, value = control word
+		WAVE_SWITCH,///< IC9 port C (HARD, SOFT, DCO1 saw/pulse, DCO2 saw/pulse, SUB)
+		PORT,       ///< index = 0x1070..0x1073 (IC10) or 0x2200/0x2201 (IC9 C/ctl), value = byte
+		KDC,        ///< 8279 write, index = A0, value = byte
+	};
+	double   time;      ///< seconds since power-on
+	Kind     kind;
+	uint16_t index;
+	uint16_t value;
+};
+
+class AX80Core
+{
+public:
+	AX80Core();
+	~AX80Core();
+	AX80Core(const AX80Core &) = delete;
+	AX80Core &operator=(const AX80Core &) = delete;
+
+	/// Both images are required before power_on().
+	bool loadMaskRom(const uint8_t *data, size_t len);
+	bool loadProgramRom(const uint8_t *data, size_t len);
+
+	/// Battery-backed RAM (IC5 then IC6, 2 KB each).  Load before power_on() to keep patches.
+	static constexpr size_t kNvramBytes = 0x1000;
+	bool loadNvram(const uint8_t *data, size_t len);
+	void saveNvram(uint8_t *data) const;
+
+	void power_on();
+
+	/// Queue a MIDI byte to arrive at `time` (seconds); bytes are serialised at 31250 baud,
+	/// each starting no earlier than the previous one ends.
+	void midi_in(double time, uint8_t byte);
+
+	/// Run the machine until `time` (seconds since power-on).
+	void run_until(double time);
+	double now() const;
+
+	/// Every captured event goes here, in time order.
+	void set_event_sink(std::function<void(const Event &)> sink);
+	/// Everything logerror() says, and the core's own notes.
+	void set_log_sink(std::function<void(const char *)> sink);
+
+	/// Debugging: called before every instruction of CPU 0 (IC2, main) or 1 (IC1, keys).
+	void set_pc_hook(int cpu, std::function<void(uint16_t pc)> hook);
+	/// Debugging: read a byte as CPU 0 or 1 sees it (internal RAM included).
+	uint8_t peek(int cpu, uint16_t address) const;
+
+	/// Last value written to each CV / counter, for quick checks.
+	uint16_t cv(int mux, int channel) const;
+	uint16_t counter(int index) const;
+
+private:
+	struct Impl;
+	std::unique_ptr<Impl> m;
+};
+
+} // namespace alesias
+
+#endif // ALESIAS_AXE_AX80_CORE_H
