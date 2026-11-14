@@ -178,6 +178,49 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
   - DCO2 got 4182 against DCO1's 6286 for this patch, a fifth up.
   - The VCA and VCF CVs rise and fall with the envelopes and release after note off.
 
+## Tape (rev K; the same addresses in I and L)
+
+Found in the firmware (14.11.2026); `tools/ax80_tape` runs these routines offline, and the
+plugin's TAPE menu runs them on the playing unit.
+
+- **Hardware.** Two bits of IC2's port C (MC = 0x7F, PC7 the only output): PC2 is TAPE
+  INPUT (through a comparator), PC7 TAPE OUTPUT. Port C's other inputs: PC4 the foot switch
+  (VV:17), PC6 sustain.
+- **Keys.** TAPE is 8279 code 0x29 (0x456C). It toggles VV:09 bit 4 and is ignored in edit
+  mode (VV:09 bit 3). Entering tape mode clears VV:1D (the file number). In tape mode the
+  number keys 30/31/32 (codes 0x1D/0x1E/0x1F) pick SAVE/VERIFY/LOAD (VV:1C = 0x10/0x20/0x30);
+  a number key below them sets the file number VV:1D = key + 1 (1-29); the same function key
+  again starts it (dispatch 0x4224). TAPE again leaves tape mode (0x4591): 0x42AE, then the
+  program is loaded again (0x4AE5), so edits are lost.
+- **Format.** A timer interrupt (0x489D, while VV:1C bit 0 is set) puts bit 7 of entry
+  VV:1B of a 64-entry table at 0xC731 onto PC7, one entry per tick (TM0 = 8 while saving,
+  about 260 µs). A byte (0x443E) is a start bit, 8 data bits LSB first, 2 stop bits, 4 table
+  entries each: a 0 bit (and the start bit) is FF FF 00 00, one long cycle; a 1 bit is
+  FF 00 FF 00, two short cycles. The table's last 20 entries stay as the leader left them
+  (more short cycles). Half-periods are about 260 µs (short) and 510 µs (long).
+- **Handshake.** VV:1C bit 1 = table free (the ISR sets it on reaching entry 0x40, then idles
+  between entries 0x3E and 0x3F), bit 2 = table ready (the writer sets it; the ISR then
+  starts at entry 0 and clears bits 1 and 2).
+- **Save (0x4262).** VV:1C |= 1, TM0 = 8; leader (0x4423: the table alternating, about 10 s);
+  0xAA; the file number VV:1D; 0xB800..0xC340 (2881 bytes) with their sum; the sum; 30 x 0x55.
+  Then "End" (0x4299) and 0x42AE: TM0 = 0x0C, VV:1C = VV:1D = 0, EI. 59.5 s in all.
+- **Load (0x42C0).** DI; sync (0x43E9: 0x20 short half-periods in a row; 0x43DA counts loop
+  passes until PC2 changes); a byte (0x439B) must be 0xAA, the next < 0x1E is the file
+  number. With VV:1D set and another number on tape, 0x4319 shows "PAS." and searches on.
+  Then 0xB800..0xC341 (2882 bytes, with the sum) straight into the battery RAM; the sum
+  checked: "End", or "Err-" (0x43F8). A failed load leaves what it read so far.
+- **Verify (0x432E).** As load, but compares with 0xB800..0xC340: "good" (0x437F) or "Err-".
+- **Display.** VV:04..VV:07, segments gfedcba from left to right (0x77 A, 0x79 E, 0x54 n,
+  0x5E d, 0x6F g/9, 0x5C o, 0x50 r, 0x73 P, 0x6D S/5; bit 7 the dot).
+- **The writer's race.** The byte writer ends with ANIW VV:1C,$FD / ORIW VV:1C,$04 / RET. A
+  timer tick between the two, while the ISR idles, sets bit 1 again: the next byte then
+  overwrites the table before it was played. With the emulation's cycle timing this happens
+  at the first byte (0xAA) of every save, at every start phase tried: the tape loses its
+  sync byte and loads nowhere. A tape from a real unit (Jexus's) has it, so the real timing
+  avoids the window. The core watches the RET (found by its bytes, the same in I, K and L):
+  if both bits are set and the ISR idles, it does what the ISR does one tick later (start
+  the table). All later bytes never meet the race.
+
 ## Voice board (voice 1; voices 2-8 are the same, IC2nn-IC8nn)
 
 Per voice inputs: DCO-1, DCO-2 (counter squares), DCO-1 KB-CV, DCO-2 KB-CV, VCF, VCA. Output:

@@ -127,6 +127,25 @@ struct AX80Core::Impl
 	int rx_bit = -1;                       // -1: line idle; else the next sample of rx_byte
 	u8  rx_byte = 0;
 
+	// --- the cassette interface (TAPE INPUT on PC2, TAPE OUTPUT on PC7) ---------------------
+	// The firmware times the input's edges by counting loop passes, and drives the output
+	// bit from a timer interrupt; both want the main CPU's own time, to the cycle.
+	const double *tape_edges = nullptr;    // the caller's; times of the input's level changes
+	size_t tape_count = 0, tape_pos = 0;
+	double tape_offset = 0.0;
+	int tape_out = -1;                     // PC7 as last written
+
+	double cpu_time() const { return maincpu.cycles_to_attotime(maincpu.total_cycles()).as_double(); }
+	u8 tape_in_level()
+	{
+		if (tape_edges == nullptr)
+			return 0;
+		const double t = cpu_time() - tape_offset;
+		while (tape_pos < tape_count && tape_edges[tape_pos] <= t)
+			tape_pos++;
+		return u8(tape_pos & 1);
+	}
+
 	std::function<void(const Event &)> sink;
 	std::function<void(const char *)> log_sink;
 
@@ -372,8 +391,17 @@ void AX80Core::Impl::wire()
 {
 	machine.set_log_callback([this](const char *s) { if (log_sink) log_sink(s); });
 
-	// Main CPU (IC2).  PC5 low: the mask ROM jumps into the EPROM.
-	maincpu.pc_in_cb().set([]() -> u8 { return 0x00; });
+	// Main CPU (IC2).  PC5 low: the mask ROM jumps into the EPROM.  PC2 is TAPE INPUT (the
+	// loader at 0x43DA counts until it changes), PC7 TAPE OUTPUT (0x48D8, from the timer).
+	maincpu.pc_in_cb().set([this]() -> u8 { return u8(tape_in_level() << 2); });
+	maincpu.pc_out_cb().set([this](u8 d) {
+		const int level = BIT(d, 7);
+		if (level != tape_out)
+		{
+			tape_out = level;
+			if (sink) sink(Event{ cpu_time(), Event::TAPE_OUT, 0, u16(level) });
+		}
+	});
 	maincpu.pa_in_cb().set([this]() -> u8 { return latch; });
 	maincpu.pa_out_cb().set([this](u8 d) {
 		subcpu.set_line(INPUT_LINE_NMI, BIT(d, 7) ? CLEAR_LINE : ASSERT_LINE);
@@ -447,6 +475,31 @@ void AX80Core::power_on()
 {
 	if (m->started || !m->have_mask || !m->have_program)
 		return;
+	// The tape writer's race (HARDWARE.md "Tape"): the byte writer (0x443E, the same in
+	// revisions I, K and L) ends with ANIW VV:1C,$FD (table taken) / ORIW VV:1C,$04 (table
+	// ready) / RET.  While the timer ISR idles between table entries 0x3E and 0x3F it sets
+	// bit 1 (table free) every second tick; if that tick falls between the two instructions,
+	// the next byte overwrites the table before it is played.  With this emulation's timing
+	// it falls there at the first byte of nearly every save, and the tape loses its sync
+	// byte 0xAA; a tape from a real unit has it.  So when the RET finds both bits set and the
+	// ISR idling, it does what the ISR does one instruction later: start the table.
+	static const u8 kWriterEnd[] = { 0x05, 0x1C, 0xFD, 0x15, 0x1C, 0x04, 0xB8 };
+	m->maincpu.watch_pc = ~offs_t(0);
+	for (size_t i = 0; i + sizeof(kWriterEnd) <= m->program.size(); i++)
+		if (std::memcmp(m->program.data() + i, kWriterEnd, sizeof(kWriterEnd)) == 0)
+		{
+			m->maincpu.watch_pc = offs_t(0x4000 + i + 6);
+			m->maincpu.watch_cb = [this]() {
+				address_space &s = m->main_space;
+				const u8 state = s.read_byte(0xFF1C);
+				if ((state & 0x06) == 0x06 && s.read_byte(0xFF1B) == 0x3E)
+				{
+					s.write_byte(0xFF1B, 0x00);
+					s.write_byte(0xFF1C, u8(state & 0xF9));
+				}
+			};
+			break;
+		}
 	m->maincpu.start();
 	m->subcpu.start();
 	m->maincpu.reset();
@@ -476,6 +529,21 @@ void AX80Core::poke(int cpu, uint16_t address, uint8_t value)
 }
 
 double AX80Core::now() const { return m->time(); }
+
+void AX80Core::tape_play(const double *edges, size_t count, double offset)
+{
+	m->tape_edges = edges;
+	m->tape_count = count;
+	m->tape_pos = 0;
+	m->tape_offset = offset;
+}
+
+void AX80Core::tape_stop() { tape_play(nullptr, 0, 0.0); }
+
+double AX80Core::tape_position() const
+{
+	return m->tape_edges == nullptr ? -1.0 : m->time() - m->tape_offset;
+}
 
 void AX80Core::run_until(double time)
 {

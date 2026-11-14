@@ -58,6 +58,19 @@ Each phase ends with a check that can fail.
      (owner, 14.11.2026): plays; all factory presets as close as memory allows.
    - Bank files (14.11.2026): BANK saves and loads A and B as `.axbank`; a default bank
      for new instances. The factory programs' names (printed on the panel) in the display.
+   - Names for user programs (14.11.2026), typed in the display, kept in the session and
+     in `.axbank` files (a NAMES trailer: the file and its names never come apart, so no
+     hash is needed). Fader caps replaced by the unit's red mark under the last one touched
+     (a test; owner to judge).
+   - CPU: about 22-23 % of one Ryzen 7 5700X core, almost the same with 8 notes held or
+     none (all 8 voices are always computed).
+   - Stereo: the voice model is deterministic, so a second instance panned hard is louder
+     mono. A "second unit" would need its own differences (LFO phase, counter phase at note
+     on, crystal, tolerances, noise): about twice the CPU, to be judged by ear.
+   - Tape (14.11.2026): TAPE loads, verifies and saves banks A and B as WAV through the
+     unit's own routines (analysis/HARDWARE.md "Tape"). Checked: the Jexus tape loads; a
+     save loads and verifies again (revisions I, K, L); headless in the plugin. Not yet:
+     choosing a file number (a load takes the first file).
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.
@@ -72,13 +85,9 @@ Each phase ends with a check that can fail.
      - The plugin state holds the battery-RAM image, which has all 64 user programs.
        Single programs can be read and written there directly (45 bytes at
        0xB800 + 45 x n). Bank files carry them between sessions (done, see above).
-     - Next (owner, 14.11.2026): the tape interface, after the bank files.
-     - The cassette interface could later load and save patch files, and maybe original tape
-       dumps (WAV). The bits could be taken before they become audio. Owner's idea, to be
-       checked when the plugin exists.
-     - Tape dumps to try it with: five WAVs of free patches (Jexus) in
-       `research/acacias-axe/Akai_AX_80/` (14.11.2026). The cleanest route is the unit's own
-       tape input in the core: the firmware loads them itself.
+     - The tape interface (done, see above): the firmware loads tape dumps (WAV) itself.
+       Five WAVs of free patches (Jexus) to try it with are in
+       `research/acacias-axe/Akai_AX_80/`.
 5. **Tuning by ear.** A/B files against demos of factory presets and the publicsamples set. The
    owner's own recordings from the 1980s are for listening only, not for measuring.
 

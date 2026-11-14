@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Build AX80Core (core/) against MAME's uPD7810 sources, the voice model (voice/), and the
-# ax80_trace and ax80_render tools.
+# ax80_trace, ax80_render and ax80_tape tools.
 # The MAME sources are in core/mame (MAME=<path> takes them from a full MAME tree instead).
 # OUT is the build folder; CXX and AR may name a cross compiler (the plugin's "make win").
 set -eu
@@ -54,4 +54,5 @@ if [ $STALE = 1 ]; then rm -f "$LIB"; "$AR" rcs "$LIB" "${OBJS[@]}"; fi
 if [ -n "${LIB_ONLY:-}" ]; then echo "built $OUT/libax80core.a"; exit 0; fi
 nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_trace/ax80_trace.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_trace$EXE"
 nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_render/ax80_render.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_render$EXE"
-echo "built $OUT/ax80_trace and ax80_render"
+nice -n 19 "$CXX" "${FLAGS[@]}" "${INCS[@]}" "$HERE/tools/ax80_tape/ax80_tape.cpp" "$OUT/libax80core.a" -o "$OUT/ax80_tape$EXE"
+echo "built $OUT/ax80_trace, ax80_render and ax80_tape"

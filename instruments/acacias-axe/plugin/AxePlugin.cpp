@@ -14,6 +14,7 @@
 #include "AxeShared.hpp"
 
 #include "ax80_core.h"
+#include "ax80_tape.h"
 #include "ax80_voice.h"
 #include "../../../shared/plugin/FileIO.hpp"
 #include "../../../shared/plugin/Folders.hpp"
@@ -155,6 +156,11 @@ constexpr uint16_t kVvMode    = 0xFF09;    ///< VV:09, bit 3 = edit mode
 constexpr uint16_t kVvParaOld = 0xFF45;    ///< VV:45, the PARA pot's previous reading
 constexpr uint16_t kVvParaDiv = 0xFF49;    ///< VV:49, counts down to the next PARA reading
 constexpr uint16_t kEditBuffer = 0xC342;   ///< the 45 bytes of the sound being played
+constexpr uint16_t kVvDisplay = 0xFF04;    ///< VV:04..07, the LED display (segments gfedcba)
+constexpr uint16_t kVvTape    = 0xFF1C;    ///< VV:1C, the tape routines' state (0 when done)
+constexpr uint8_t  kKeyTape = 0x29;        ///< the TAPE key's 8279 code
+constexpr uint16_t kTapeFrom  = 0xB800;    ///< what goes to tape: the banks, one more byte
+constexpr size_t   kTapeBytes = 0xC342 - kTapeFrom;   ///< and the checksum (0xB800..0xC341)
 constexpr uint8_t  kKeyEdit = 0x2E;        ///< the EDIT key's 8279 code
 constexpr int      kAnPara = 6;            ///< IC2 AN6: the PARA pot
 
@@ -174,26 +180,32 @@ fs::path defaultBankFile()
 	return d.empty() ? d : d / upath(std::string("default") + kBankExtension);
 }
 
-std::vector<uint8_t> encodeBank(const uint8_t *banks)
+std::vector<uint8_t> encodeBank(const uint8_t *banks, const std::string *names)
 {
 	std::vector<uint8_t> f(kBankHeaderBytes, 0);
 	std::memcpy(f.data(), kBankMagic, 8);
 	f[8] = uint8_t(kBankVersion);
 	f[9] = uint8_t(kNumUserPrograms);
 	f.insert(f.end(), banks, banks + kBankBytes);
+	std::string t = kBankNamesTag;
+	for (unsigned i = 0; i < kNumUserPrograms; i ++)
+		t += cleanName(names[i]) + "\n";
+	f.insert(f.end(), t.begin(), t.end());
 	return f;
 }
 
-/// A bank file's programs into `banks` (kBankBytes; only the first `count` programs are
-/// written).  Also takes a whole battery-RAM image (tools/make_patch_nvram.py).  Else false
-/// and why.
-bool decodeBank(const std::vector<uint8_t> &f, uint8_t *banks, unsigned &count, std::string &why)
+/// A bank file's programs into `banks` (kBankBytes) and their names into `names` (64); only
+/// the first `count` are written, names that the file lacks as "".  Also takes a whole
+/// battery-RAM image (tools/make_patch_nvram.py).  Else false and why.
+bool decodeBank(const std::vector<uint8_t> &f, uint8_t *banks, std::string *names, unsigned &count, std::string &why)
 {
 	const uint8_t *data;
+	size_t end;
 	if (f.size() == alesias::AX80Core::kNvramBytes)
 	{
 		data = f.data();
 		count = kNumUserPrograms;
+		end = f.size();
 	}
 	else
 	{
@@ -208,7 +220,10 @@ bool decodeBank(const std::vector<uint8_t> &f, uint8_t *banks, unsigned &count, 
 			return false;
 		}
 		count = f[9];
-		if (count < 1 || count > kNumUserPrograms || f.size() != kBankHeaderBytes + size_t(count) * kNumProgParams)
+		end = kBankHeaderBytes + size_t(count) * kNumProgParams;
+		const size_t tag = std::strlen(kBankNamesTag);
+		if (count < 1 || count > kNumUserPrograms || f.size() < end
+			|| (f.size() > end && (f.size() < end + tag || std::memcmp(f.data() + end, kBankNamesTag, tag) != 0)))
 		{
 			why = "is damaged (its length does not match)";
 			return false;
@@ -223,6 +238,21 @@ bool decodeBank(const std::vector<uint8_t> &f, uint8_t *banks, unsigned &count, 
 			return false;
 		}
 	std::memcpy(banks, data, size_t(count) * kNumProgParams);
+	for (unsigned i = 0; i < count; i ++)
+		names[i].clear();
+	if (f.size() > end)
+	{
+		std::string line;
+		unsigned i = 0;
+		for (size_t k = end + std::strlen(kBankNamesTag); k < f.size() && i < count; k ++)
+			if (f[k] == '\n')
+			{
+				names[i ++] = cleanName(line);
+				line.clear();
+			}
+			else
+				line += char(f[k]);
+	}
 	return true;
 }
 
@@ -503,6 +533,8 @@ protected:
 		case kStateMidiIn:    state.key = "midiin";    state.label = "MIDI IN port";   state.hints = kStateIsOnlyForDSP; break;
 		case kStateMidiPorts: state.key = "midiports"; state.label = "MIDI IN ports";  state.hints = kStateIsOnlyForUI; break;
 		case kStateBank:      state.key = "bank";      state.label = "Bank file";      state.hints = kStateIsOnlyForDSP; break;
+		case kStateNames:     state.key = "names";     state.label = "Program names";  state.hints = 0; break;
+		case kStateTape:      state.key = "tape";      state.label = "Tape";           state.hints = kStateIsOnlyForDSP; break;
 		}
 	}
 
@@ -542,6 +574,11 @@ protected:
 		}
 		if (std::strcmp(key, "midiports") == 0)
 			return String(m_midi.portsText().c_str());
+		if (std::strcmp(key, "names") == 0)
+		{
+			std::lock_guard<std::mutex> lock(m_namesLock);
+			return String(m_namesText.c_str());
+		}
 		return String();
 	}
 
@@ -559,7 +596,19 @@ protected:
 				m_nvram = nv;
 				m_haveNvram = true;
 			}
+			// The session's programs replace the default bank's; their names come with the
+			// session (none from a session saved before names existed).
+			if (m_namesFromDefault.exchange(false))
+				setNames(std::array<std::string, kNumUserPrograms> {}, true);
 			requestBoot(false);
+			return;
+		}
+		if (std::strcmp(key, "names") == 0)
+		{
+			std::array<std::string, kNumUserPrograms> n;
+			decodeNames(value, n.data());
+			m_namesFromDefault.store(false);
+			setNames(n, false);                 // from the UI or the session: no echo
 			return;
 		}
 		if (std::strcmp(key, "session") == 0)
@@ -590,7 +639,25 @@ protected:
 		{
 			unsigned seq = 0, n = 0;
 			if (std::sscanf(value, "%u %u", &seq, &n) == 2 && n >= kFirstUserProgram && n < kNumPrograms)
+			{
+				// The written program takes the name of the one it came from (a factory
+				// program's too); the user renames it in the display.
+				const unsigned from = m_program.load();
+				if (from != n)
+				{
+					std::array<std::string, kNumUserPrograms> names;
+					{
+						std::lock_guard<std::mutex> lock(m_namesLock);
+						names = m_names;
+					}
+					char f[24];
+					factoryName(from, f);
+					names[n - kFirstUserProgram] = from < kFirstUserProgram ? std::string(f)
+						: from < kNumPrograms ? names[from - kFirstUserProgram] : std::string();
+					setNames(names, true);
+				}
 				m_writeRequest.store(int(n));
+			}
 			return;
 		}
 		if (std::strcmp(key, "uisize") == 0)
@@ -610,6 +677,36 @@ protected:
 		if (std::strcmp(key, "midiin") == 0)
 		{
 			m_midi.setState(value);
+			return;
+		}
+		if (std::strcmp(key, "tape") == 0)
+		{
+			unsigned seq = 0;
+			int used = 0;
+			char verb[8] = {};
+			if (!m_activated || std::sscanf(value, "%u %7s%n", &seq, verb, &used) < 2)
+				return;
+			if (std::strcmp(verb, "stop") == 0)
+			{
+				m_tapeStop.store(true);
+				return;
+			}
+			std::string path = value + used;
+			path.erase(0, std::min(path.size(), path.find_first_not_of(' ')));
+			if (path.empty() || (std::strcmp(verb, "load") != 0 && std::strcmp(verb, "verify") != 0
+				&& std::strcmp(verb, "save") != 0))
+				return;
+			if (m_tapeBusy.load())
+			{
+				setStatus("The tape is still running: stop it first (TAPE, Stop).");
+				return;
+			}
+			{
+				std::lock_guard<std::mutex> lock(m_workLock);
+				m_tapeVerb = verb;
+				m_tapePath = path;
+			}
+			m_workCv.notify_all();
 			return;
 		}
 		if (std::strcmp(key, "bank") == 0)
@@ -709,20 +806,33 @@ protected:
 			m_midiSeen = true;
 		}
 
-		if (const int n = m_programRequest.exchange(-1); n >= 0)
+		tapeTick(*m);
+		if (m_tapeJob != kTapeNone)
 		{
+			// The unit is busy with the tape (and deaf to its panel): a program change or a
+			// write would break into it, a fader would not be heard.  They are dropped.
+			m_programRequest.store(-1);
+			m_writeRequest.store(-1);
 			m_editor.forget();
-			selectProgram(*m, unsigned(n));
 		}
-		if (const int n = m_writeRequest.exchange(-1); n >= 0)
-			writeProgram(*m, unsigned(n));
-		if (m_bankPending.load())
-			applyBank(*m);
+		else
+		{
+			if (const int n = m_programRequest.exchange(-1); n >= 0)
+			{
+				m_editor.forget();
+				selectProgram(*m, unsigned(n));
+			}
+			if (const int n = m_writeRequest.exchange(-1); n >= 0)
+				writeProgram(*m, unsigned(n));
+			if (m_bankPending.load())
+				applyBank(*m);
+		}
 
 		for (uint32_t done = 0; done < frames; )
 		{
 			const uint32_t n = std::min<uint32_t>(frames - done, kSlice);
-			m_editor.tick(*m);
+			if (m_tapeJob == kTapeNone)
+				m_editor.tick(*m);
 			m->run(outL + done, n);
 			done += n;
 		}
@@ -792,6 +902,141 @@ private:
 		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
 	}
 
+	// ---- the cassette interface, on the audio thread -----------------------------------
+	//
+	// The unit's own routines do the work (HARDWARE.md "Tape"); this presses its keys as a
+	// hand would (TAPE, the function, the function again), plays the recording into its
+	// tape input or records its tape output, and watches for the routine to finish.
+
+	enum TapeResult : int { kTapeRunning = 0, kTapeOk, kTapeFailed, kTapeTimeout, kTapeStopped, kTapeNoMode };
+
+	void tapeTick(Machine &m)
+	{
+		const double now = m.now();
+		if (m_tapeJob == kTapeNone)
+		{
+			if (const int req = m_tapeRequest.exchange(0); req != 0)
+				tapeBegin(m, req, now);
+			return;
+		}
+		if (m_tapeStop.exchange(false))
+		{
+			tapeEnd(m, kTapeStopped);
+			return;
+		}
+		m_tapeProgress = uint8_t(std::clamp((now - m_tapeStart) / m_tapeSeconds * 100.0, 0.0, 100.0));
+		switch (m_tapeStage)
+		{
+		case 0:     // the keys are on their way; the unit goes into tape mode
+			if (now >= m_tapeStart)
+			{
+				if (!(m.peek(kVvMode) & 0x10))
+				{
+					tapeEnd(m, kTapeNoMode);
+					return;
+				}
+				m_tapeStage = 1;
+			}
+			break;
+		case 1:     // running, until the routine puts the timer back and clears its state
+			if (now > m_tapeStart + 0.5 && m.peek(kVvTape) == 0)
+			{
+				uint8_t led[4];
+				for (int i = 0; i < 4; i ++)
+					led[i] = uint8_t(m.peek(uint16_t(kVvDisplay + i)) & 0x7F);
+				static const uint8_t kEnd[4] = { 0x79, 0x54, 0x5E, 0x00 }, kGood[4] = { 0x6F, 0x5C, 0x5C, 0x5E };
+				m_tapeOk = std::memcmp(led, m_tapeJob == kTapeVerify ? kGood : kEnd, 4) == 0;
+				if (m_tapeJob == kTapeLoad && !m_tapeOk)
+					tapeRestore(m);
+				m_tapeStage = 2;
+				m_tapeAt = now;
+			}
+			else if (now > m_tapeLimit)
+			{
+				tapeEnd(m, kTapeTimeout);
+				return;
+			}
+			break;
+		case 2:     // the result on the display for a moment; then TAPE again, out of tape mode
+			if (now - m_tapeAt > 1.5)
+			{
+				m.core.key_in(now, kKeyTape);
+				m_tapeStage = 3;
+				m_tapeAt = now;
+			}
+			break;
+		default:
+			if (!(m.peek(kVvMode) & 0x10) || now - m_tapeAt > 1.0)
+				tapeEnd(m, m_tapeOk ? kTapeOk : kTapeFailed);
+			break;
+		}
+	}
+
+	void tapeBegin(Machine &m, int request, double now)
+	{
+		const uint8_t job = uint8_t(request & 0xFF);
+		const int file = request >> 8;
+		m_editor.forget();
+		m_tapeStop.store(false);
+		for (size_t i = 0; i < kTapeBytes; i ++)
+			m_tapeBackup[i] = m.peek(uint16_t(kTapeFrom + i));
+		// The battery RAM as it is now: what a restart after a stopped job comes back to.
+		{
+			std::unique_lock<std::mutex> lock(m_nvramLock, std::try_to_lock);
+			if (lock.owns_lock())
+			{
+				m.core.saveNvram(m_nvram.data());
+				m_haveNvram = true;
+			}
+		}
+		double t = now;
+		// The unit ignores TAPE in edit mode.  A program change leaves it (the edits are
+		// gone, as on the unit, which loads the program again after the tape anyway).
+		if (m.peek(kVvMode) & 0x08)
+		{
+			selectProgram(m, m.peek(kVvProgram));
+			t += 0.1;
+		}
+		if (!(m.peek(kVvMode) & 0x10))
+			m.core.key_in(t += 0.1, kKeyTape);
+		const uint8_t key = job == kTapeSave ? 0x1D : job == kTapeVerify ? 0x1E : 0x1F;    // keys 30, 31, 32
+		m.core.key_in(t += 0.1, key);
+		if (file > 0)
+			m.core.key_in(t += 0.1, uint8_t(file - 1));
+		m.core.key_in(t += 0.1, key);
+		m_tapeStart = t + 0.1;
+		if (job == kTapeSave)
+		{
+			m_tapeLevel = 0;
+			m_tapeRecording.store(true);
+		}
+		else
+			m.core.tape_play(m_tapeEdges.data(), m_tapeEdges.size(), m_tapeStart);
+		m_tapeLimit = m_tapeStart + m_tapeSeconds + (job == kTapeSave ? 60.0 : 3.0);
+		m_tapeJob = job;
+		m_tapeStage = 0;
+		m_tapeProgress = 0;
+	}
+
+	/// A failed or broken-off load: the battery RAM as it was before.
+	void tapeRestore(Machine &m)
+	{
+		for (size_t i = 0; i < kTapeBytes; i ++)
+			m.poke(uint16_t(kTapeFrom + i), m_tapeBackup[i]);
+	}
+
+	void tapeEnd(Machine &m, TapeResult result)
+	{
+		m.core.tape_stop();
+		m_tapeRecording.store(false);
+		if (m_tapeJob == kTapeLoad && (result == kTapeTimeout || result == kTapeStopped))
+			tapeRestore(m);
+		m_tapeJob = kTapeNone;
+		m_tapeProgress = 0;
+		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
+		m_tapeResult.store(result);
+	}
+
 	/// What the firmware now has: the panel's values, the session, the battery RAM.
 	void readBack(Machine &m, uint32_t frames)
 	{
@@ -801,8 +1046,10 @@ private:
 		m_program.store(m.peek(kVvProgram));
 		m_haveSession.store(true);
 
+		// Not while a tape job runs: a load fills the battery RAM byte by byte, and a stopped
+		// or failed one puts back what was there.
 		m_snapshotAccum += frames;
-		if (m_snapshotAccum >= uint32_t(kNvramSnapshotSeconds * m_hostRate))
+		if (m_tapeJob == kTapeNone && m_snapshotAccum >= uint32_t(kNvramSnapshotSeconds * m_hostRate))
 		{
 			std::unique_lock<std::mutex> lock(m_nvramLock, std::try_to_lock);
 			if (lock.owns_lock())
@@ -818,6 +1065,12 @@ private:
 
 	void flushStateToUi()
 	{
+		if (m_namesPending.load())
+		{
+			std::unique_lock<std::mutex> nl(m_namesLock, std::try_to_lock);
+			if (nl.owns_lock() && m_namesPending.exchange(false))
+				updateStateValue("names", m_namesText.c_str());
+		}
 		if (!m_statusPending.load() && !m_midi.portsPending())
 			return;
 		std::unique_lock<std::mutex> sl(m_statusLock, std::try_to_lock);
@@ -826,6 +1079,16 @@ private:
 		if (m_statusPending.exchange(false))
 			updateStateValue("status", m_status.c_str());
 		m_midi.takePorts([this](const char *t) { updateStateValue("midiports", t); });
+	}
+
+	/// New names (never on the audio thread); `tellUi`: they did not come from the panel.
+	void setNames(const std::array<std::string, kNumUserPrograms> &names, bool tellUi)
+	{
+		std::lock_guard<std::mutex> lock(m_namesLock);
+		m_names = names;
+		m_namesText = encodeNames(m_names.data());
+		if (tellUi)
+			m_namesPending.store(true);
 	}
 
 	void publishPanel(Machine *m, uint32_t frames)
@@ -851,6 +1114,12 @@ private:
 					blob.flags |= 4;
 			if (m_editor.dirty())
 				blob.flags |= 8;
+			if (m->peek(kVvMode) & 0x10)
+				blob.flags |= 16;
+			for (int i = 0; i < 4; i ++)
+				blob.led[i] = m->peek(uint16_t(kVvDisplay + i));
+			blob.tapeJob = m_tapeJob;
+			blob.tapeProgress = m_tapeProgress;
 		}
 		else if (m_running.load())
 			blob = m_lastBlob;              // the worker holds the machine for a moment
@@ -896,9 +1165,20 @@ private:
 		std::unique_lock<std::mutex> lock(m_workLock);
 		for (;;)
 		{
-			m_workCv.wait(lock, [this] { return m_quit || m_bootWanted || !m_romFile.empty() || !m_bankVerb.empty(); });
+			m_workCv.wait(lock, [this] {
+				return m_quit || m_bootWanted || !m_romFile.empty() || !m_bankVerb.empty() || !m_tapeVerb.empty();
+			});
 			if (m_quit)
 				return;
+			if (!m_tapeVerb.empty())
+			{
+				const std::string verb = m_tapeVerb, path = m_tapePath;
+				m_tapeVerb.clear();
+				lock.unlock();
+				tapeJob(verb, upath(path));
+				lock.lock();
+				continue;
+			}
 			if (!m_bankVerb.empty())
 			{
 				const std::string verb = m_bankVerb, path = m_bankPath;
@@ -965,11 +1245,14 @@ private:
 				std::error_code ec;
 				unsigned count = 0;
 				std::string why;
+				std::array<std::string, kNumUserPrograms> names;
 				if (!f.empty() && fs::is_regular_file(f, ec)
-					&& decodeBank(readFile(f), m_nvram.data(), count, why))
+					&& decodeBank(readFile(f), m_nvram.data(), names.data(), count, why))
 				{
 					m_haveNvram = true;
 					banksFrom = "  |  Banks from " + pstr(f);
+					setNames(names, true);
+					m_namesFromDefault.store(true);
 				}
 			}
 			if (m_haveNvram)
@@ -977,7 +1260,16 @@ private:
 		}
 		m->voices = std::make_unique<alesias::AX80Voices>(m->rate);
 		alesias::AX80Voices *const v = m->voices.get();
-		m->core.set_event_sink([v](const alesias::Event &e) { v->event(e); });
+		// The voices take everything but the cassette output, which a tape save records.
+		m->core.set_event_sink([this, v](const alesias::Event &e) {
+			if (e.kind != alesias::Event::TAPE_OUT)
+				v->event(e);
+			else if (m_tapeRecording.load() && int(e.value) != m_tapeLevel && m_tapeRec.size() < m_tapeRec.capacity())
+			{
+				m_tapeLevel = int(e.value);
+				m_tapeRec.push_back(e.time);
+			}
+		});
 		m->core.power_on();
 
 		// Power-on in emulated time, flat out; then the session's program and its edits, so
@@ -1009,6 +1301,13 @@ private:
 			std::lock_guard<std::mutex> lock(m_machineLock);
 			std::swap(m_machine, m);
 			m_editor.forget();
+			// A tape job belonged to the old machine (the worker only boots between jobs,
+			// or to end one that hung).
+			m_tapeJob = kTapeNone;
+			m_tapeProgress = 0;
+			m_tapeRecording.store(false);
+			m_tapeRequest.store(0);
+			m_tapeStop.store(false);
 			m_running.store(true);
 		}
 		m.reset();                              // the old machine, outside the lock
@@ -1029,11 +1328,18 @@ private:
 		std::vector<uint8_t> banks(kBankBytes);
 		unsigned count = 0;
 		std::string why;
-		if (!decodeBank(readFile(from), banks.data(), count, why))
+		std::array<std::string, kNumUserPrograms> names;
+		{
+			std::lock_guard<std::mutex> lock(m_namesLock);
+			names = m_names;
+		}
+		if (!decodeBank(readFile(from), banks.data(), names.data(), count, why))
 		{
 			setStatus(pstr(from.filename()) + " " + why + ".");
 			return;
 		}
+		m_namesFromDefault.store(false);
+		setNames(names, true);
 		{
 			std::lock_guard<std::mutex> lock(m_bankLock);
 			m_bankIn = banks;
@@ -1066,7 +1372,8 @@ private:
 				setStatus("Nothing to save yet: the unit has not run.");
 				return;
 			}
-			file = encodeBank(m_nvram.data());
+			std::lock_guard<std::mutex> nl(m_namesLock);
+			file = encodeBank(m_nvram.data(), m_names.data());
 		}
 		std::error_code ec;
 		fs::create_directories(to.parent_path(), ec);
@@ -1077,6 +1384,157 @@ private:
 		}
 		setStatus(asDefault ? "New instances start with banks A and B as they are now (" + pstr(to) + ")."
 		                    : "Saved banks A and B to " + pstr(to) + ".");
+	}
+
+	// ---- tape jobs, on the worker thread ---------------------------------------------------
+
+	/// The edit buffer as it is now, for a restart.
+	Session currentSession() const
+	{
+		Session s;
+		s.valid = m_haveSession.load();
+		s.program = m_program.load();
+		for (unsigned p = 0; p < kNumProgParams; p ++)
+			s.values[p] = m_shown[p].load();
+		return s;
+	}
+
+	void tapeJob(const std::string &verb, const fs::path &file)
+	{
+		const uint8_t job = verb == "load" ? kTapeLoad : verb == "verify" ? kTapeVerify : kTapeSave;
+		if (!m_running.load())
+		{
+			setStatus("The unit is not running yet.");
+			return;
+		}
+		const std::string name = pstr(file.filename());
+		m_tapeBusy.store(true);
+		if (job == kTapeSave)
+		{
+			m_tapeRec.clear();
+			m_tapeRec.reserve(kTapeMaxChanges);
+			m_tapeSeconds = kTapeSaveSeconds;
+			setStatus("Saving banks A and B to tape " + name + " (about a minute) ...");
+		}
+		else
+		{
+			std::error_code ec;
+			const auto size = fs::file_size(file, ec);
+			alesias::TapeAudio audio;
+			std::string why = ec ? "cannot be read" : "is too large for a tape (over 1 GB)";
+			if (ec || size > (uintmax_t(1) << 30) || !alesias::readWav(readFile(file, size_t(1) << 30), audio, why))
+			{
+				setStatus(name + " " + why + ".");
+				m_tapeBusy.store(false);
+				return;
+			}
+			m_tapeEdges = alesias::tapeEdges(audio);
+			m_tapeSeconds = std::max(1.0, double(audio.samples.size()) / audio.rate);
+			if (m_tapeEdges.size() < 1000)
+			{
+				setStatus(name + " holds no tape signal.");
+				m_tapeBusy.store(false);
+				return;
+			}
+			char len[32];
+			std::snprintf(len, sizeof(len), " (%d:%02d) ...", int(m_tapeSeconds) / 60, int(m_tapeSeconds) % 60);
+			setStatus((job == kTapeLoad ? "Loading banks A and B from tape " : "Verifying banks A and B against tape ")
+				+ name + len);
+		}
+		m_tapeResult.store(kTapeRunning);
+		m_tapeRequest.store(job);       // file number 0: the first file on the tape
+
+		// Wait for the audio thread.  A host that stops calling run() (or never starts) must
+		// not hold the worker for ever.
+		auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(m_tapeSeconds * 2.0 + 30.0);
+		bool stopAsked = false;
+		int result = kTapeRunning;
+		for (;;)
+		{
+			{
+				std::unique_lock<std::mutex> lock(m_workLock);
+				if (m_workCv.wait_for(lock, std::chrono::milliseconds(100), [this] { return m_quit; }))
+					return;
+			}
+			if ((result = m_tapeResult.exchange(kTapeRunning)) != kTapeRunning)
+				break;
+			if (std::chrono::steady_clock::now() < deadline)
+				continue;
+			if (m_tapeRequest.exchange(0) != 0)
+			{
+				setStatus("The tape did not start: the host is not running the plugin.");
+				m_tapeBusy.store(false);
+				return;
+			}
+			if (stopAsked)
+			{
+				result = kTapeStopped;      // no answer: the restart below ends the job
+				break;
+			}
+			m_tapeStop.store(true);
+			stopAsked = true;
+			deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		}
+
+		// A stopped or timed-out job leaves the firmware in its tape loop (a load waits for a
+		// signal with interrupts off; a save does not look at the keys): as with the unit,
+		// only switching it off and on again ends that.
+		if (result == kTapeTimeout || result == kTapeStopped)
+			boot(currentSession());
+
+		std::string status;
+		switch (result)
+		{
+		case kTapeOk:
+			if (job == kTapeLoad)
+			{
+				// The tape has no names: the old ones would belong to other programs.
+				m_namesFromDefault.store(false);
+				setNames(std::array<std::string, kNumUserPrograms> {}, true);
+				status = "Loaded banks A and B from tape " + name + ".";
+			}
+			else if (job == kTapeVerify)
+				status = "Tape " + name + " holds banks A and B as they are now (the unit shows \"good\").";
+			else
+				status = saveTapeWav(file);
+			break;
+		case kTapeFailed:
+			status = job == kTapeLoad ? "Tape " + name + " did not load (the unit shows \"Err\": a damaged or "
+			                            "noisy recording).  Banks A and B are as they were."
+			       : job == kTapeVerify ? "Tape " + name + " does not match banks A and B (the unit shows \"Err\")."
+			       : "The unit did not finish saving to tape.";
+			break;
+		case kTapeTimeout:
+			status = "No AX-80 data found in " + name + ".  The unit was restarted; banks A and B are as they were.";
+			break;
+		case kTapeStopped:
+			status = std::string("Tape stopped.  The unit was restarted") + (job == kTapeLoad ? "; banks A and B are as they were." : ".");
+			break;
+		default:
+			status = "The unit did not go into tape mode.";
+			break;
+		}
+		setStatus(status);
+		m_tapeBusy.store(false);
+	}
+
+	/// The recorded tape output as a WAV file.
+	std::string saveTapeWav(const fs::path &to)
+	{
+		std::vector<double> changes = m_tapeRec;
+		if (changes.size() < 1000)
+			return "The unit wrote nothing to tape.";
+		const double t0 = changes.front() - 0.5;           // half a second of silence first
+		for (double &c : changes)
+			c -= t0;
+		const double seconds = changes.back() + 1.0;
+		std::error_code ec;
+		fs::create_directories(to.parent_path(), ec);
+		if (!writeFile(to, alesias::renderTape(changes, seconds)))
+			return "Could not write " + pstr(to) + ".";
+		char len[32];
+		std::snprintf(len, sizeof(len), " (%d:%02d).", int(seconds) / 60, int(seconds) % 60);
+		return "Saved banks A and B to tape " + pstr(to) + len;
 	}
 
 	// ---- ROMs picked in the panel ----------------------------------------------------
@@ -1173,6 +1631,31 @@ private:
 	std::vector<uint8_t> m_bankIn;
 	unsigned m_bankCount = 0;
 	std::atomic<bool> m_bankPending { false };
+
+	// The cassette interface.  The worker prepares a job (the recording's level changes, or
+	// room for the unit's), the audio thread runs it on the machine and reports back.
+	static constexpr double kTapeSaveSeconds = 60.0;        // a save takes 59.5 s
+	static constexpr size_t kTapeMaxChanges = 400000;       // a save has about 191000
+	std::string m_tapeVerb, m_tapePath;                     // under m_workLock
+	std::atomic<bool> m_tapeBusy { false };                 // the worker has a job
+	std::vector<double> m_tapeEdges;                        // the worker's until a job starts
+	std::vector<double> m_tapeRec;                          // filled by the event sink
+	double m_tapeSeconds = 1.0;                             // the recording's length (or a save's)
+	std::atomic<int> m_tapeRequest { 0 };                   // worker -> audio: job | file << 8
+	std::atomic<int> m_tapeResult { 0 };                    // audio -> worker: a TapeResult
+	std::atomic<bool> m_tapeStop { false }, m_tapeRecording { false };
+	// The audio thread's.
+	uint8_t m_tapeJob = kTapeNone, m_tapeProgress = 0;
+	int m_tapeStage = 0, m_tapeLevel = 0;
+	bool m_tapeOk = false;
+	double m_tapeStart = 0.0, m_tapeLimit = 0.0, m_tapeAt = 0.0;
+	std::array<uint8_t, kTapeBytes> m_tapeBackup {};
+
+	// The user programs' names (the plugin's; the unit has none).
+	mutable std::mutex m_namesLock;
+	std::array<std::string, kNumUserPrograms> m_names;
+	std::string m_namesText;                    // encodeNames(m_names), the "names" state
+	std::atomic<bool> m_namesPending { false }, m_namesFromDefault { false };
 
 	mutable std::mutex m_nvramLock;
 	std::vector<uint8_t> m_nvram;

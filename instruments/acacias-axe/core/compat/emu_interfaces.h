@@ -341,7 +341,14 @@ public:
 	bool debugger_enabled() const { return false; }
 	// AX-80: an optional hook per instruction, for tracing the firmware.  One branch when unset.
 	std::function<void(offs_t)> pc_hook;
-	void debugger_instruction_hook(offs_t pc) { if (pc_hook) pc_hook(pc); }
+	// AX-80: one address the core itself watches (one compare per instruction).
+	offs_t watch_pc = ~offs_t(0);
+	std::function<void()> watch_cb;
+	void debugger_instruction_hook(offs_t pc)
+	{
+		if (pc == watch_pc) watch_cb();
+		if (pc_hook) pc_hook(pc);
+	}
 	void debugger_exception_hook(int exception) { }
 	void debugger_privilege_hook() { }
 	void debugger_wait_hook() { }

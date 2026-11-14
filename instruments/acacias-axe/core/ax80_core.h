@@ -12,8 +12,9 @@
     The analog voice itself is NOT here; it consumes these events (phase 3).
 
     The hardware this mirrors: analysis/HARDWARE.md.  The 8279 panel controller is modelled
-    as far as its key FIFO goes (key_in); its display writes come out as KDC events.  Not
-    modelled: the cassette interface.
+    as far as its key FIFO goes (key_in); its display writes come out as KDC events.  The
+    cassette interface is two bits of IC2's port C: tape_play() feeds the input, the output
+    comes out as TAPE_OUT events.
 
     THREADING: run_until(), midi_in(), key_in() and set_analog() allocate nothing and take
     no locks, so they may run on the audio thread.  Call them all from one thread.
@@ -48,6 +49,8 @@ struct Event
 		KDC,        ///< 8279 write, index = A0, value = byte
 		CLOCK,      ///< IC2 port B: DCO clock select, one-hot (bits 0-2 DCO1, 4-6 DCO2;
 		            ///< bit 0/4 = master/2 (4'), 1/5 = /4 (8'), 2/6 = /8 (16'))
+		TAPE_OUT,   ///< IC2 PC7, the cassette output, changed: value = new level (0/1);
+		            ///< time to the CPU cycle
 	};
 	double   time;      ///< seconds since power-on
 	Kind     kind;
@@ -90,6 +93,14 @@ public:
 	/// Run the machine until `time` (seconds since power-on).
 	void run_until(double time);
 	double now() const;
+
+	/// The cassette input (IC2 PC2): a tape whose level changes at `edges` (seconds from
+	/// the tape's start, ascending; low at the start), started at machine time `offset`.
+	/// The array stays the caller's and must live until tape_stop() or the next tape_play().
+	void tape_play(const double *edges, size_t count, double offset);
+	void tape_stop();
+	/// Seconds into the tape playing, or -1.  The output (PC7) comes as Event::TAPE_OUT.
+	double tape_position() const;
 
 	/// Every captured event goes here, in time order.
 	void set_event_sink(std::function<void(const Event &)> sink);

@@ -39,6 +39,7 @@ const Color kSection(20, 21, 24), kSectionEdge(52, 54, 60);
 // The fluorescent display: the unit's cyan when lit, a dark trace of it when not; the
 // program number in red LEDs (as on the owner's panel photo).
 const Color kVfd(80, 210, 240), kVfdDim(16, 44, 54), kVfdGlass(7, 11, 14);
+const Color kVfdRed(255, 70, 45), kVfdRedDim(52, 16, 12);     // the selected parameter's mark
 const Color kLed(255, 50, 40), kLedDim(60, 12, 10), kLedGlass(18, 6, 6);
 
 // ---- the faders --------------------------------------------------------------------------
@@ -111,10 +112,12 @@ inline Rect barRect(const Rect &f)
 // The display: the number in LEDs, then a factory program's name as the panel prints it.
 const Rect kProgDisplay { 470.0f, 16.0f, 290.0f, 44.0f };
 constexpr float kProgNumberW = 96.0f;
+const Rect kProgName    { kProgDisplay.x + kProgNumberW, kProgDisplay.y, kProgDisplay.w - kProgNumberW, kProgDisplay.h };
 const Rect kProgDown    { kProgDisplay.x - 34.0f, 24.0f, 28.0f, 28.0f };
 const Rect kProgUp      { kProgDisplay.x + kProgDisplay.w + 6.0f, 24.0f, 28.0f, 28.0f };
 const Rect kWrite       { kProgUp.x + kProgUp.w + 22.0f, 26.0f, 70.0f, 24.0f };
 const Rect kBank        { kWrite.x + kWrite.w + 8.0f, 26.0f, 70.0f, 24.0f };
+const Rect kTape        { kBank.x + kBank.w + 8.0f, 26.0f, 70.0f, 24.0f };
 const Rect kKnob        { 1150.0f, 12.0f, 50.0f, 50.0f };
 
 // The bar: MIDI IN and BUFFER (the standalone) at the right, the status line takes the rest.
@@ -186,6 +189,11 @@ protected:
 			m_bar.setMidiPorts(value);
 			repaint();
 		}
+		else if (std::strcmp(key, "names") == 0)
+		{
+			decodeNames(value, m_names);
+			repaint();
+		}
 	}
 
 	void uiFileBrowserSelected(const char *filename) override
@@ -194,6 +202,19 @@ protected:
 		m_browsing = kBrowseNone;
 		if (asked == kBrowseNone || filename == nullptr || filename[0] == '\0')
 			return;
+		if (asked == kBrowseTapeLoad || asked == kBrowseTapeVerify || asked == kBrowseTapeSave)
+		{
+			std::string path = filename;
+			ostrich::rememberFolder(kSettingsName, "tape", dirOf(path));
+			if (asked == kBrowseTapeSave)
+			{
+				const size_t dot = path.find_last_of('.'), cut = path.find_last_of("/\\");
+				if (dot == std::string::npos || (cut != std::string::npos && dot < cut))
+					path += ".wav";
+			}
+			sendTape(asked == kBrowseTapeLoad ? "load" : asked == kBrowseTapeVerify ? "verify" : "save", path);
+			return;
+		}
 		if (asked == kBrowseBankLoad || asked == kBrowseBankSave)
 		{
 			std::string path = filename;
@@ -238,8 +259,21 @@ protected:
 		if (ev.press)
 		{
 			getWindow().focus();
+			if (m_naming >= 0 && !kProgName.contains(x, y))
+				endNaming(true);                // a click elsewhere keeps the name
 			if (m_bar.press(x, y))
 				return true;
+			if (kProgName.contains(x, y) && (m_panel.flags & 1) && m_panel.program >= kFirstUserProgram
+				&& m_panel.program < kNumPrograms)
+			{
+				if (m_naming < 0)
+				{
+					m_naming = int(m_panel.program - kFirstUserProgram);
+					m_nameText = m_names[m_naming];
+					repaint();
+				}
+				return true;
+			}
 			if (romSetup())
 			{
 				if (kRomChoose.contains(x, y))
@@ -259,12 +293,17 @@ protected:
 			}
 			if (kWrite.contains(x, y))
 			{
-				m_bar.open(m_writeList, kWrite, 64.0f);
+				m_bar.open(m_writeList, kWrite, 200.0f);
 				return true;
 			}
 			if (kBank.contains(x, y))
 			{
 				m_bar.open(m_bankList, kBank, 300.0f);
+				return true;
+			}
+			if (kTape.contains(x, y))
+			{
+				m_bar.open(m_tapeList, kTape, 300.0f);
 				return true;
 			}
 			if (kKnob.contains(x, y))
@@ -375,9 +414,43 @@ protected:
 
 	bool onKeyboard(const KeyboardEvent &ev) override
 	{
+		if (m_naming >= 0)
+		{
+			if (!ev.press)
+				return true;
+			if (ev.key == kKeyEnter)
+				endNaming(true);
+			else if (ev.key == kKeyEscape)
+				endNaming(false);
+			else if (ev.key == kKeyBackspace && !m_nameText.empty())
+			{
+				size_t cut = m_nameText.size() - 1;             // the last whole UTF-8 character
+				while (cut > 0 && (static_cast<unsigned char>(m_nameText[cut]) & 0xC0) == 0x80)
+					cut --;
+				m_nameText.erase(cut);
+				repaint();
+			}
+			return true;                        // the host gets no keys while a name is typed
+		}
 		if (ev.press && ev.key == kKeyEscape && m_bar.escape())
 			return true;
 		return false;
+	}
+
+	bool onCharacterInput(const CharacterInputEvent &ev) override
+	{
+		if (m_naming < 0)
+			return false;
+		if (ev.character >= 0x20 && ev.character != 0x7F)
+		{
+			const std::string longer = cleanName(m_nameText + ev.string);
+			if (longer.size() > m_nameText.size())
+			{
+				m_nameText = longer;
+				repaint();
+			}
+		}
+		return true;
 	}
 
 	void uiIdle() override
@@ -414,6 +487,11 @@ private:
 	{
 		v = std::clamp(v, 0, int(kProg[p].max));
 		m_touched[p] = Clock::now();
+		if (m_selected != int(p))
+		{
+			m_selected = int(p);
+			repaint();
+		}
 		if (v == m_value[p])
 			return;
 		m_value[p] = uint8_t(v);
@@ -433,10 +511,59 @@ private:
 		setState("write", msg.c_str());
 	}
 
+	/// "P 7  BRASS 1", "A 3  my strings", "B 9": for the lists.
+	std::string programLabel(unsigned n) const
+	{
+		char num[8], f[24];
+		programName(n, num);
+		factoryName(n, f);
+		const std::string name = n < kFirstUserProgram ? std::string(f)
+			: n < kNumPrograms ? m_names[n - kFirstUserProgram] : std::string();
+		return name.empty() ? std::string(num) : std::string(num) + "  " + name;
+	}
+
+	/// Ends typing a user program's name: kept (to the DSP and the session) or dropped.
+	void endNaming(bool keep)
+	{
+		if (m_naming < 0)
+			return;
+		if (keep && cleanName(m_nameText) != m_names[m_naming])
+		{
+			m_names[m_naming] = cleanName(m_nameText);
+			setState("names", encodeNames(m_names).c_str());
+		}
+		m_naming = -1;
+		m_nameText.clear();
+		repaint();
+	}
+
 	void sendBank(const char *verb, const std::string &path)
 	{
 		const std::string msg = std::to_string(++ m_seq) + " " + verb + (path.empty() ? "" : " " + path);
 		setState("bank", msg.c_str());
+	}
+
+	void sendTape(const char *verb, const std::string &path)
+	{
+		const std::string msg = std::to_string(++ m_seq) + " " + verb + (path.empty() ? "" : " " + path);
+		setState("tape", msg.c_str());
+	}
+
+	void browseTape(int kind)          // a Browse
+	{
+		if (m_browsing != kBrowseNone)
+			return;
+		const std::string dir = ostrich::lastFolder(kSettingsName, "tape");
+		FileBrowserOptions opts;
+		opts.saving = kind == kBrowseTapeSave;
+		opts.defaultName = opts.saving ? "AX-80 tape.wav" : nullptr;
+		opts.title = kind == kBrowseTapeSave ? "Save banks A and B to tape (.wav)"
+		           : kind == kBrowseTapeVerify ? "Verify a tape against banks A and B (.wav)"
+		           : "Load banks A and B from a tape (.wav)";
+		opts.startDir = dir.empty() ? nullptr : dir.c_str();
+		m_browsing = Browse(kind);
+		if (!openFileBrowser(opts))
+			m_browsing = kBrowseNone;
 	}
 
 	void browseBank(bool save)
@@ -571,16 +698,11 @@ private:
 			fillColor(lit ? kVfd : kVfdDim);
 			fill();
 		}
-		// The cap: a small handle at the value, as on a fader.
-		const float t = pp.max > 0 ? float(v) / float(pp.max) : 0.0f;
-		const float cy = sw ? b.y + b.h - (float(v) + 0.5f) * segH : b.y + b.h - t * b.h;
+		// No cap: as on the unit, a red fluorescent dash under the bar marks the parameter
+		// being worked on (the last fader touched); the others show a dark trace of it.
 		beginPath();
-		roundedRect(f.x + 5, cy - 3.5f, f.w - 10, 7, 1.5f);
-		fillColor(hot ? Color(235, 236, 240) : Color(190, 192, 198));
-		fill();
-		beginPath();
-		rect(f.x + 7, cy - 0.5f, f.w - 14, 1);
-		fillColor(Color(40, 40, 44));
+		rect(b.x - 2, b.y + b.h + 5, b.w + 4, 2.5f);
+		fillColor(unsigned(m_selected) == p ? kVfdRed : kVfdRedDim);
 		fill();
 
 		char val[16];
@@ -607,6 +729,11 @@ private:
 		strokeWidth(1);
 		stroke();
 		const bool running = (m_panel.flags & 1) != 0;
+		if (running && ((m_panel.flags & 16) || m_panel.tapeJob != kTapeNone))
+		{
+			drawTapeDisplay();
+			return;
+		}
 		char name[8] = "---";
 		if (running)
 			programName(m_panel.program % kNumPrograms, name);
@@ -614,14 +741,41 @@ private:
 		textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
 		fillColor(running ? kLed : kLedDim);
 		text(kProgDisplay.x + kProgNumberW / 2, kProgDisplay.y + kProgDisplay.h / 2 + 1, name, nullptr);
-		char fname[24];
-		factoryName(running ? m_panel.program : kNumPrograms, fname);
-		if (fname[0] != '\0')
+		// The name: a factory program's as printed on the panel, a user program's as the user
+		// typed it (a click on it types a new one; Enter keeps it, Esc drops it).
+		std::string pname;
+		bool hint = false;
+		if (m_naming >= 0)
+			pname = m_nameText + "_";
+		else if (running && m_panel.program < kFirstUserProgram)
+		{
+			char f[24];
+			factoryName(m_panel.program, f);
+			pname = f;
+		}
+		else if (running && m_panel.program < kNumPrograms)
+		{
+			pname = m_names[m_panel.program - kFirstUserProgram];
+			if (pname.empty())
+			{
+				pname = "CLICK TO NAME";
+				hint = true;
+			}
+		}
+		if (m_naming >= 0)
+		{
+			beginPath();
+			roundedRect(kProgName.x - 4, kProgName.y + 8, kProgName.w - 18, kProgName.h - 16, 2);
+			strokeColor(kLed);
+			strokeWidth(1);
+			stroke();
+		}
+		if (!pname.empty())
 		{
 			fontSize(13);
 			textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
-			fillColor(kLed);
-			text(kProgDisplay.x + kProgNumberW, kProgDisplay.y + kProgDisplay.h / 2 + 1, fname, nullptr);
+			fillColor(hint ? kLedDim : kLed);
+			text(kProgName.x, kProgName.y + kProgName.h / 2 + 1, pname.c_str(), nullptr);
 		}
 		// Edited since loaded: a dot, as the unit marks it.
 		if (running && (m_panel.flags & 4))
@@ -631,6 +785,11 @@ private:
 			fillColor(kLed);
 			fill();
 		}
+		drawHeaderButtons();
+	}
+
+	void drawHeaderButtons()
+	{
 		fontSize(9);
 		textAlign(ALIGN_CENTER | ALIGN_BASELINE);
 		fillColor(kInkDim);
@@ -638,9 +797,10 @@ private:
 
 		m_bar.button(kWrite, "WRITE\xe2\x80\xa6", m_bar.isOpen(m_writeList));
 		m_bar.button(kBank, "BANK\xe2\x80\xa6", m_bar.isOpen(m_bankList));
+		m_bar.button(kTape, "TAPE\xe2\x80\xa6", m_bar.isOpen(m_tapeList));
 
 		// The MIDI lamp.
-		const float lx = kBank.x + kBank.w + 30, ly = kBank.y + kBank.h / 2;
+		const float lx = kTape.x + kTape.w + 24, ly = kTape.y + kTape.h / 2;
 		beginPath();
 		circle(lx, ly, 4);
 		fillColor((m_panel.flags & 2) ? Color(255, 80, 60) : Color(60, 24, 20));
@@ -649,6 +809,70 @@ private:
 		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
 		fillColor(kInkDim);
 		text(lx + 9, ly + 1, "MIDI", nullptr);
+	}
+
+	/// Tape mode: the unit's four LED digits as it lights them, and what the tape is doing.
+	void drawTapeDisplay()
+	{
+		const float dw = 15.0f, dh = 26.0f, gap = 7.0f;
+		const float x0 = kProgDisplay.x + (kProgNumberW - (4 * dw + 3 * gap)) / 2;
+		const float y0 = kProgDisplay.y + (kProgDisplay.h - dh) / 2;
+		for (int i = 0; i < 4; i ++)
+			sevenSegment(x0 + i * (dw + gap), y0, dw, dh, m_panel.led[i]);
+		static const char *const kJobs[] = { "TAPE", "LOADING", "VERIFYING", "SAVING" };
+		std::string line = kJobs[m_panel.tapeJob < 4 ? m_panel.tapeJob : 0];
+		if (m_panel.tapeJob != kTapeNone)
+			line += "  " + std::to_string(m_panel.tapeProgress) + " %";
+		fontSize(13);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		fillColor(kLed);
+		text(kProgName.x, kProgName.y + kProgName.h / 2 - 5, line.c_str(), nullptr);
+		if (m_panel.tapeJob != kTapeNone)
+		{
+			const float bw = kProgName.w - 24, by = kProgName.y + kProgName.h / 2 + 9;
+			beginPath();
+			rect(kProgName.x, by, bw, 2);
+			fillColor(kLedDim);
+			fill();
+			beginPath();
+			rect(kProgName.x, by, bw * float(m_panel.tapeProgress) / 100.0f, 2);
+			fillColor(kLed);
+			fill();
+		}
+		drawHeaderButtons();
+	}
+
+	/// One LED digit: segments a..g in bits 0..6, the dot in bit 7, slanted a little.
+	void sevenSegment(float x, float y, float w, float h, uint8_t code)
+	{
+		const float k = 0.12f * w;                  // slant
+		static const float kSeg[7][4] = {           // x0, y0, x1, y1 in 0..1 of the digit
+			{ 0.1f, 0.0f, 0.9f, 0.0f },             // a
+			{ 1.0f, 0.06f, 1.0f, 0.44f },           // b
+			{ 1.0f, 0.56f, 1.0f, 0.94f },           // c
+			{ 0.1f, 1.0f, 0.9f, 1.0f },             // d
+			{ 0.0f, 0.56f, 0.0f, 0.94f },           // e
+			{ 0.0f, 0.06f, 0.0f, 0.44f },           // f
+			{ 0.1f, 0.5f, 0.9f, 0.5f },             // g
+		};
+		lineCap(ROUND);
+		strokeWidth(2.6f);
+		for (int i = 0; i < 7; i ++)
+		{
+			beginPath();
+			moveTo(x + kSeg[i][0] * w + k * (1.0f - kSeg[i][1]), y + kSeg[i][1] * h);
+			lineTo(x + kSeg[i][2] * w + k * (1.0f - kSeg[i][3]), y + kSeg[i][3] * h);
+			strokeColor((code >> i) & 1 ? kLed : kLedDim);
+			stroke();
+		}
+		if (code & 0x80)
+		{
+			beginPath();
+			circle(x + w + 3.5f, y + h, 1.6f);
+			fillColor(kLed);
+			fill();
+		}
+		lineCap(BUTT);
 	}
 
 	void arrowButton(const Rect &r, bool right)
@@ -785,10 +1009,7 @@ private:
 		int count() const override { return int(kNumPrograms); }
 		std::string label(int i) const override
 		{
-			char n[8], f[24];
-			programName(unsigned(i), n);
-			factoryName(unsigned(i), f);
-			return f[0] != '\0' ? std::string(n) + "  " + f : std::string(n);
+			return ui.programLabel(unsigned(i));
 		}
 		bool current(int i) const override { return unsigned(i) == ui.m_panel.program; }
 		bool ruleAfter(int i) const override { return (i & 31) == 31; }
@@ -802,9 +1023,7 @@ private:
 		int count() const override { return int(kNumPrograms - kFirstUserProgram); }
 		std::string label(int i) const override
 		{
-			char n[8];
-			programName(unsigned(i) + kFirstUserProgram, n);
-			return std::string("to ") + n;
+			return "to " + ui.programLabel(unsigned(i) + kFirstUserProgram);
 		}
 		bool current(int i) const override { return unsigned(i) + kFirstUserProgram == ui.m_panel.program; }
 		void choose(int i) override { ui.sendWrite(unsigned(i) + kFirstUserProgram); }
@@ -835,17 +1054,47 @@ private:
 		}
 	};
 
+	struct TapeList : ostrich::BarList
+	{
+		AxeUI &ui;
+		explicit TapeList(AxeUI &u) : ui(u) {}
+		int count() const override { return 4; }
+		std::string label(int i) const override
+		{
+			static const char *const items[] = {
+				"Load banks A and B from tape (.wav)\xe2\x80\xa6",
+				"Verify tape against banks A and B\xe2\x80\xa6",
+				"Save banks A and B to tape (.wav)\xe2\x80\xa6",
+				"Stop the tape",
+			};
+			return items[i];
+		}
+		bool current(int) const override { return false; }
+		bool ruleAfter(int i) const override { return i == 2; }
+		void choose(int i) override
+		{
+			if (i == 3)
+				ui.sendTape("stop", std::string());
+			else
+				ui.browseTape(i == 0 ? kBrowseTapeLoad : i == 1 ? kBrowseTapeVerify : kBrowseTapeSave);
+		}
+	};
+
 	PanelBlob m_panel;
 	uint8_t m_value[kNumProgParams] = {};
 	Clock::time_point m_touched[kNumProgParams] {};
 	int m_drag = -1, m_hover = -1;
+	int m_selected = 0;                         // the last fader touched (the red mark)
+	std::string m_names[kNumUserPrograms];      // the user programs' names ("names" state)
+	int m_naming = -1;                          // the user program whose name is being typed
+	std::string m_nameText;
 	float m_wheel = 0.0f;
 	float m_volumeDb = 0.0f;
 	bool m_dragKnob = false;
 	float m_dragY = 0, m_dragStartDb = 0;
 
 	std::string m_status;
-	enum Browse { kBrowseNone, kBrowseRom, kBrowseBankLoad, kBrowseBankSave };
+	enum Browse { kBrowseNone, kBrowseRom, kBrowseBankLoad, kBrowseBankSave, kBrowseTapeLoad, kBrowseTapeVerify, kBrowseTapeSave };
 	Browse m_browsing = kBrowseNone;
 	bool m_romChecking = false;
 	unsigned m_seq = 0;
@@ -857,6 +1106,7 @@ private:
 	ProgramList m_programList { *this };
 	WriteList m_writeList { *this };
 	BankList m_bankList { *this };
+	TapeList m_tapeList { *this };
 
 	DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AxeUI)
 };

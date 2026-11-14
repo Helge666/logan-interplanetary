@@ -30,7 +30,13 @@ names, or `$ACACIAS_AXE_ROMS`; CHOOSE FILE on the panel copies them there.
 
 The display shows a factory program's name as the panel prints it under the number keys
 (PERCUSSIVE KEYBOARD 1-6, BRASS 1-4, WOODWIND 1-3, STRINGS 1-3, BASS 1-3, ORGAN 1-5,
-SYNTH 1-6, EFFECT 1-2). User programs have no names; the unit stores none.
+SYNTH 1-6, EFFECT 1-2). The unit stores no names for user programs; the plugin keeps them
+(in the session and in bank files). A click on a user program's name in the display types a
+new one: Enter keeps it, Esc drops it. WRITE gives the written program the name of the one it
+came from.
+
+The faders have no caps: as on the unit, a red line under a fader marks the parameter last
+touched (the first one at the start).
 
 Banks A and B (the 64 user programs, written with WRITE) are kept in the host's session with
 the rest of the battery RAM. BANK on the panel saves them to a file and loads them back
@@ -39,6 +45,19 @@ the rest of the battery RAM. BANK on the panel saves them to a file and loads th
 `%APPDATA%\LOGAN Interplanetary\Acacias Axe` (`~/.config/...` on Linux): every instance
 without a session of its own starts with it. The folder last used for bank files is kept in
 `folders.txt` there.
+
+TAPE runs the unit's own cassette routines on banks A and B, with WAV files for the tape:
+Load (a recording of an AX-80 tape: any rate, 8-32 bit or float, mono or stereo), Verify
+(the unit compares the tape with its banks: "good" or "Err-") and Save (what the unit writes,
+59.5 s, 44.1 kHz mono). While it runs the display shows the unit's LEDs and the progress.
+The unit ignores its panel then; a program being edited is loaded again first, as on the
+unit, so its edits are lost. A load always takes the first file on the tape. A failed or
+stopped load puts banks A and B back as they were; a stopped job, or a recording without
+AX-80 data, restarts the unit (the real one needs switching off and on then). A tape has no
+names, so a load clears them.
+
+`build-core/ax80_tape save|load|verify mask.bin ax-80k.ic4 ...` does the same offline (see
+its first lines).
 
 Build, trace and render the core alone (Linux; the MAME sources it needs are in `core/mame/`):
 

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace axe {
 
@@ -144,6 +145,10 @@ enum States : uint32_t
 	kStateMidiPorts,            ///< DSP -> UI: its ports (StandaloneMidi.hpp)
 	kStateBank,                 ///< UI -> DSP: "<seq> load <path>", "<seq> save <path>" or
 	                            ///< "<seq> default": bank files (below)
+	kStateNames,                ///< host session, and both ways: the user programs' names,
+	                            ///< a line each (encodeNames)
+	kStateTape,                 ///< UI -> DSP: "<seq> load <wav>", "<seq> verify <wav>",
+	                            ///< "<seq> save <wav>" or "<seq> stop": the cassette interface
 	kStateCount
 };
 
@@ -154,12 +159,70 @@ enum States : uint32_t
 ///    9  n            programs that follow, 1..64, from A 1 on (A 1..A32, then B 1..B32)
 ///   10  6 bytes 0
 ///   16  n x 45 bytes, one program each: byte i = parameter i + 1, the firmware's own layout
+///   then, optional: "NAMES\n" and n lines, each a program's name in UTF-8 and "\n" (the
+///   unit stores no names; they are the plugin's, and travel with the programs)
 ///
-/// Loading one replaces the first n user programs and leaves the others.
+/// Loading one replaces the first n user programs (and their names) and leaves the others.
 constexpr char kBankMagic[9] = "AX80BANK";
 constexpr unsigned kBankVersion = 1, kBankHeaderBytes = 16;
 constexpr unsigned kNumUserPrograms = kNumPrograms - kFirstUserProgram;
 constexpr const char *kBankExtension = ".axbank";
+constexpr const char *kBankNamesTag = "NAMES\n";
+
+/// User programs' names: at most this many characters, no control characters.
+constexpr unsigned kNameChars = 20;
+
+/// A name as it may be stored: control characters out, cut to kNameChars characters
+/// (UTF-8 sequences stay whole).
+inline std::string cleanName(const std::string &s)
+{
+	std::string out;
+	unsigned chars = 0;
+	for (size_t i = 0; i < s.size(); )
+	{
+		const unsigned char c = static_cast<unsigned char>(s[i]);
+		const size_t len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+		if (c < 0x20 || c == 0x7F || (c >= 0x80 && c < 0xC0) || c >= 0xF8 || i + len > s.size())
+		{
+			i ++;
+			continue;
+		}
+		if (chars == kNameChars)
+			break;
+		out.append(s, i, len);
+		chars ++;
+		i += len;
+	}
+	return out;
+}
+
+/// The names of the 64 user programs as one text: a line each (the "names" state).
+inline std::string encodeNames(const std::string *names)
+{
+	std::string t;
+	for (unsigned i = 0; i < kNumUserPrograms; i ++)
+		t += cleanName(names[i]) + (i + 1 < kNumUserPrograms ? "\n" : "");
+	return t;
+}
+
+inline void decodeNames(const char *text, std::string *names)
+{
+	unsigned i = 0;
+	std::string line;
+	for (const char *p = text; ; p ++)
+		if (*p == '\n' || *p == '\0')
+		{
+			if (i < kNumUserPrograms)
+				names[i ++] = cleanName(line);
+			line.clear();
+			if (*p == '\0')
+				break;
+		}
+		else if (*p != '\r')
+			line += *p;
+	for (; i < kNumUserPrograms; i ++)
+		names[i].clear();
+}
 
 /// Field separator in the status texts (StandaloneBar.hpp uses the same).
 constexpr char kFieldSep = '\x1f';
@@ -170,8 +233,14 @@ struct PanelBlob
 	uint8_t values[kNumProgParams]; ///< the edit buffer (a fader being moved: its new value)
 	uint8_t program;                ///< 0..0x5F
 	uint8_t flags;                  ///< bit 0 running, bit 1 MIDI in, bit 2 edited since loaded,
-	                                ///< bit 3 edits waiting for the firmware
+	                                ///< bit 3 edits waiting for the firmware, bit 4 tape mode
+	uint8_t led[4];                 ///< the unit's LED display (VV:04..07, segments gfedcba)
+	uint8_t tapeJob;                ///< a tape job running: 0 none, 1 load, 2 verify, 3 save
+	uint8_t tapeProgress;           ///< its progress, 0..100
 };
+
+/// Tape jobs (kStateTape, PanelBlob::tapeJob).
+enum TapeJob : uint8_t { kTapeNone = 0, kTapeLoad, kTapeVerify, kTapeSave };
 
 inline void encodeHex(const uint8_t *p, size_t n, char *out)
 {
