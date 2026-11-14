@@ -80,7 +80,11 @@ Each phase ends with a check that can fail.
    - Program browser (15.11.2026, owner chose the overlay): over the faders, sources and
      factory groups, two columns of 16, search, rename in the list, write to a slot, bank
      files and tape as actions. Replaces the WRITE/BANK/TAPE drop-down lists; the header
-     keeps WRITE and BROWSE. Built on kk2, not yet seen in Cubase.
+     keeps WRITE and BROWSE. Owner, 15.11.2026: "sehr gut und modern".
+   - Tape load and verify show "REWINDING TAPE, please wait" until the leader is past (owner:
+     a load seemed to hang for 2-3 s). The five Jexus tapes load to five different banks
+     (offline and in the plugin, byte for byte the same); from one tape to the next only
+     9-20 of the 64 programs change, so many slots sound the same.
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.

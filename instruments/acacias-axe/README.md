@@ -62,8 +62,9 @@ Load (a recording of an AX-80 tape: any rate, 8-32 bit or float, mono or stereo)
 (the unit compares the tape with its banks: "good" or "Err-") and Save (what the unit writes,
 59.5 s, 44.1 kHz mono). The routines run on a second unit (the core alone, set up with the
 playing unit's battery RAM) as fast as the computer allows, about 20 times real time; the
-playing unit plays on, edits included. While it runs the display shows the second unit's
-LEDs and the progress. A loaded tape's programs then go to the playing unit as a bank
+playing unit plays on, edits included. A load or verify first shows "REWINDING TAPE, please
+wait" (a dot more each second) until the tape's leader (about 10 s of tape) is past; then
+the display shows the second unit's LEDs and the progress. A loaded tape's programs then go to the playing unit as a bank
 file's do. A load always takes the first file on the tape. A failed or stopped load leaves
 banks A and B as they were. A tape has no names, so a load clears them.
 

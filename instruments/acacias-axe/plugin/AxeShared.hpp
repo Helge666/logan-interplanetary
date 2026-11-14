@@ -233,7 +233,8 @@ struct PanelBlob
 	uint8_t values[kNumProgParams]; ///< the edit buffer (a fader being moved: its new value)
 	uint8_t program;                ///< 0..0x5F
 	uint8_t flags;                  ///< bit 0 running, bit 1 MIDI in, bit 2 edited since loaded,
-	                                ///< bit 3 edits waiting for the firmware, bit 4 tape mode
+	                                ///< bit 3 edits waiting for the firmware, bit 4 tape mode,
+	                                ///< bit 5 a tape load or verify before the tape's data
 	uint8_t led[4];                 ///< the unit's LED display (VV:04..07, segments gfedcba)
 	uint8_t tapeJob;                ///< a tape job running: 0 none, 1 load, 2 verify, 3 save
 	uint8_t tapeProgress;           ///< its progress, 0..100

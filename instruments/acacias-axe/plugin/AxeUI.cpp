@@ -198,6 +198,8 @@ protected:
 			if (!decodeHex(value, reinterpret_cast<uint8_t *>(&b), sizeof(b)))
 				return;
 			m_panel = b;
+			if (b.tapeJob != kTapeNone)
+				m_tapeAsked = false;            // the DSP tells from now on (flags bit 5)
 			// The faders follow the firmware, except one in the hand or just let go.
 			const auto now = Clock::now();
 			for (unsigned p = 0; p < kNumProgParams; p ++)
@@ -211,6 +213,7 @@ protected:
 		{
 			m_status = value;
 			m_romChecking = false;
+			m_tapeAsked = false;                // e.g. a file that is no tape
 			repaint();
 		}
 		else if (std::strcmp(key, "midiports") == 0)
@@ -242,6 +245,13 @@ protected:
 					path += ".wav";
 			}
 			sendTape(asked == kBrowseTapeLoad ? "load" : asked == kBrowseTapeVerify ? "verify" : "save", path);
+			if (asked != kBrowseTapeSave)
+			{
+				// "Rewinding" at once, until the DSP's job shows (or says why not).
+				m_tapeAsked = true;
+				m_tapeAskedAt = Clock::now();
+				repaint();
+			}
 			return;
 		}
 		if (asked == kBrowseBankLoad || asked == kBrowseBankSave)
@@ -580,6 +590,27 @@ protected:
 			m_romChecking = false;
 			repaint();
 		}
+		// "Rewinding tape, please wait": one more dot each second.
+		const bool rewinding = tapeRewinding();
+		if (rewinding && !m_rewindShown)
+			m_rewindSince = m_tapeAsked ? m_tapeAskedAt : Clock::now();
+		m_rewindShown = rewinding;
+		if (m_tapeAsked && Clock::now() - m_tapeAskedAt > std::chrono::seconds(30))
+			m_tapeAsked = false;                // the DSP never answered
+		if (rewinding && rewindDots() != m_rewindDotsShown)
+			repaint();
+	}
+
+	bool tapeRewinding() const
+	{
+		return (m_panel.flags & 1) && (m_tapeAsked || (m_panel.tapeJob != kTapeNone && (m_panel.flags & 32)));
+	}
+
+	int rewindDots() const
+	{
+		if (!m_rewindShown)
+			return 1;                           // uiIdle has not started the clock yet
+		return 1 + int(std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - m_rewindSince).count());
 	}
 
 private:
@@ -875,7 +906,7 @@ private:
 		strokeWidth(1);
 		stroke();
 		const bool running = (m_panel.flags & 1) != 0;
-		if (running && ((m_panel.flags & 16) || m_panel.tapeJob != kTapeNone))
+		if (running && ((m_panel.flags & 16) || m_panel.tapeJob != kTapeNone || m_tapeAsked))
 		{
 			drawTapeDisplay();
 			return;
@@ -1002,7 +1033,22 @@ private:
 		const float x0 = kProgDisplay.x + (kProgNumberW - (4 * dw + 3 * gap)) / 2;
 		const float y0 = kProgDisplay.y + (kProgDisplay.h - dh) / 2;
 		for (int i = 0; i < 4; i ++)
-			sevenSegment(x0 + i * (dw + gap), y0, dw, dh, m_panel.led[i]);
+			sevenSegment(x0 + i * (dw + gap), y0, dw, dh, m_panel.tapeJob != kTapeNone ? m_panel.led[i] : 0);
+		if (tapeRewinding())
+		{
+			// Before the tape's data: reading the file, the unit waiting through the leader.
+			m_rewindDotsShown = rewindDots();
+			fontSize(13);
+			textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+			fillColor(kLed);
+			text(kProgName.x, kProgName.y + kProgName.h / 2 - 7, "REWINDING TAPE", nullptr);
+			fontSize(11);
+			fillColor(kInkDim);
+			const std::string wait = "please wait" + std::string(size_t(std::min(m_rewindDotsShown, 20)), '.');
+			text(kProgName.x, kProgName.y + kProgName.h / 2 + 9, wait.c_str(), nullptr);
+			drawHeaderButtons();
+			return;
+		}
 		static const char *const kJobs[] = { "TAPE", "LOADING", "VERIFYING", "SAVING" };
 		std::string line = kJobs[m_panel.tapeJob < 4 ? m_panel.tapeJob : 0];
 		if (m_panel.tapeJob != kTapeNone)
@@ -1804,6 +1850,10 @@ private:
 	int m_naming = -1;                          // the user program whose name is being typed
 	std::string m_nameText;
 	bool m_namingInList = false;                // in the browser's list, not the display
+	// A tape load or verify asked for, until the DSP's job shows; the "rewinding" dots.
+	bool m_tapeAsked = false, m_rewindShown = false;
+	Clock::time_point m_tapeAskedAt {}, m_rewindSince {};
+	int m_rewindDotsShown = 0;
 	// The program browser.
 	bool m_browser = false, m_writeMode = false, m_searching = false;
 	int m_src = kSrcBankA, m_type = -1, m_scrollCol = 0;

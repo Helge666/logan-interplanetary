@@ -976,6 +976,8 @@ private:
 				for (int i = 0; i < 4; i ++)
 					blob.led[i] = uint8_t(led >> (8 * i));
 				blob.tapeProgress = m_tapeProgress.load();
+				if (m_tapeRewinding.load())
+					blob.flags |= 32;
 			}
 		}
 		else if (m_running.load())
@@ -1259,25 +1261,50 @@ private:
 
 		std::vector<double> edges;
 		double seconds = kTapeSaveSeconds;
+		double dataAt = 0.0;                    // where the leader ends, on the tape
 		if (job != kTapeSave)
 		{
+			// The display says "rewinding" from now until the tape's data begins.
+			m_tapeProgress.store(0);
+			m_tapeLed.store(0);
+			m_tapeRewinding.store(true);
+			m_tapeShowJob.store(job);
+			auto fail = [&](const std::string &why) {
+				setStatus(why);
+				m_tapeShowJob.store(kTapeNone);
+				m_tapeRewinding.store(false);
+				m_tapeBusy.store(false);
+			};
 			std::error_code ec;
 			const auto size = fs::file_size(file, ec);
 			alesias::TapeAudio audio;
 			std::string why = ec ? "cannot be read" : "is too large for a tape (over 1 GB)";
 			if (ec || size > (uintmax_t(1) << 30) || !alesias::readWav(readFile(file, size_t(1) << 30), audio, why))
 			{
-				setStatus(name + " " + why + ".");
-				m_tapeBusy.store(false);
+				fail(name + " " + why + ".");
 				return;
 			}
 			edges = alesias::tapeEdges(audio);
 			seconds = std::max(1.0, double(audio.samples.size()) / audio.rate);
 			if (edges.size() < 1000)
 			{
-				setStatus(name + " holds no tape signal.");
-				m_tapeBusy.store(false);
+				fail(name + " holds no tape signal.");
 				return;
+			}
+			// The leader is short half-periods (about 260 us); the first long one (about
+			// 510 us) after 32 short ones is the start bit of the sync byte.
+			for (size_t i = 1, shortRun = 0; i < edges.size(); i ++)
+			{
+				const double half = edges[i] - edges[i - 1];
+				if (half < 385e-6)
+					shortRun ++;
+				else if (half < 700e-6 && shortRun >= 32)
+				{
+					dataAt = edges[i - 1];
+					break;
+				}
+				else
+					shortRun = 0;
 			}
 		}
 
@@ -1328,6 +1355,7 @@ private:
 				core.run_until(core.now() + 0.02);
 				showLed();
 				m_tapeProgress.store(uint8_t(std::clamp((core.now() - start) / seconds * 100.0, 0.0, 100.0)));
+				m_tapeRewinding.store(core.now() < start + dataAt);
 				if (core.now() > start + 0.5 && core.peek(0, kVvTape) == 0)
 				{
 					static const uint8_t kEnd[4] = { 0x79, 0x54, 0x5E, 0x00 }, kGood[4] = { 0x6F, 0x5C, 0x5C, 0x5E };
@@ -1352,6 +1380,7 @@ private:
 					}
 				}
 			}
+		m_tapeRewinding.store(false);
 		if (result == kTapeQuit)
 		{
 			m_tapeShowJob.store(kTapeNone);
@@ -1542,6 +1571,7 @@ private:
 	std::atomic<bool> m_tapeBusy { false }, m_tapeStop { false };
 	std::atomic<uint8_t> m_tapeShowJob { kTapeNone }, m_tapeProgress { 0 };
 	std::atomic<uint32_t> m_tapeLed { 0 };                  // the second unit's display
+	std::atomic<bool> m_tapeRewinding { false };            // before the tape's data (its leader)
 
 	// The user programs' names (the plugin's; the unit has none).
 	mutable std::mutex m_namesLock;
