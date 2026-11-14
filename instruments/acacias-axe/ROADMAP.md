@@ -61,7 +61,7 @@ Each phase ends with a check that can fail.
    - Names for user programs (14.11.2026), typed in the display, kept in the session and
      in `.axbank` files (a NAMES trailer: the file and its names never come apart, so no
      hash is needed). Fader caps replaced by the unit's red mark under the last one touched
-     (a test; owner to judge).
+     (owner, 15.11.2026: they stay).
    - CPU: about 22-23 % of one Ryzen 7 5700X core, almost the same with 8 notes held or
      none (all 8 voices are always computed).
    - Stereo: the voice model is deterministic, so a second instance panned hard is louder
@@ -69,8 +69,14 @@ Each phase ends with a check that can fail.
      on, crystal, tolerances, noise): about twice the CPU, to be judged by ear.
    - Tape (14.11.2026): TAPE loads, verifies and saves banks A and B as WAV through the
      unit's own routines (analysis/HARDWARE.md "Tape"). Checked: the Jexus tape loads; a
-     save loads and verifies again (revisions I, K, L); headless in the plugin. Not yet:
-     choosing a file number (a load takes the first file).
+     save loads and verifies again (revisions I, K, L); headless in the plugin. The jobs
+     run on a second core (no voices) at about 20 times real time (owner, 15.11.2026: faster
+     please). Not yet: choosing a file number (a load takes the first file).
+   - A fader being moved shows its value and name in the display, 5 s after it is let go.
+   - Names typed under VST3 (Cubase): DPF hands keys to the UI with an empty text; the UI
+     now makes the text from the character.  Characters beyond ASCII (umlauts) never arrive
+     there: DPF's VST3 wrapper drops them (DistrhoUIVST3.cpp, keychar < 0x7f); CLAP and the
+     standalone get them.
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.

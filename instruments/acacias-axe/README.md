@@ -36,7 +36,8 @@ new one: Enter keeps it, Esc drops it. WRITE gives the written program the name 
 came from.
 
 The faders have no caps: as on the unit, a red line under a fader marks the parameter last
-touched (the first one at the start).
+touched (the first one at the start). A fader being moved takes over the display: its value,
+number and name, until 5 s after it is let go.
 
 Banks A and B (the 64 user programs, written with WRITE) are kept in the host's session with
 the rest of the battery RAM. BANK on the panel saves them to a file and loads them back
@@ -49,12 +50,12 @@ without a session of its own starts with it. The folder last used for bank files
 TAPE runs the unit's own cassette routines on banks A and B, with WAV files for the tape:
 Load (a recording of an AX-80 tape: any rate, 8-32 bit or float, mono or stereo), Verify
 (the unit compares the tape with its banks: "good" or "Err-") and Save (what the unit writes,
-59.5 s, 44.1 kHz mono). While it runs the display shows the unit's LEDs and the progress.
-The unit ignores its panel then; a program being edited is loaded again first, as on the
-unit, so its edits are lost. A load always takes the first file on the tape. A failed or
-stopped load puts banks A and B back as they were; a stopped job, or a recording without
-AX-80 data, restarts the unit (the real one needs switching off and on then). A tape has no
-names, so a load clears them.
+59.5 s, 44.1 kHz mono). The routines run on a second unit (the core alone, set up with the
+playing unit's battery RAM) as fast as the computer allows, about 20 times real time; the
+playing unit plays on, edits included. While it runs the display shows the second unit's
+LEDs and the progress. A loaded tape's programs then go to the playing unit as a bank
+file's do. A load always takes the first file on the tape. A failed or stopped load leaves
+banks A and B as they were. A tape has no names, so a load clears them.
 
 `build-core/ax80_tape save|load|verify mask.bin ax-80k.ic4 ...` does the same offline (see
 its first lines).

@@ -181,7 +181,7 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
 ## Tape (rev K; the same addresses in I and L)
 
 Found in the firmware (14.11.2026); `tools/ax80_tape` runs these routines offline, and the
-plugin's TAPE menu runs them on the playing unit.
+plugin's TAPE menu runs them on a second unit.
 
 - **Hardware.** Two bits of IC2's port C (MC = 0x7F, PC7 the only output): PC2 is TAPE
   INPUT (through a comparator), PC7 TAPE OUTPUT. Port C's other inputs: PC4 the foot switch

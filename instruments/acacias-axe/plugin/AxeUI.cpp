@@ -15,6 +15,7 @@
 #include "../../../shared/plugin/StandaloneBar.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -129,7 +130,8 @@ const Rect kBufferBtn { kMidiIn.x - 8.0f - 150.0f, kBarBtnY, 150.0f, kBarBtnH };
 const Rect kRomBox    { 120.0f, 140.0f, 1000.0f, 260.0f };
 const Rect kRomChoose { 150.0f, 330.0f, 160.0f, 28.0f };
 
-constexpr double kFollowAfterSeconds = 0.6;     // a fader let go follows the firmware again
+constexpr double kFollowAfterSeconds = 0.6;
+constexpr int kShowSeconds = 5;                 // a fader's value stays in the display after it     // a fader let go follows the firmware again
 
 constexpr const char *kSettingsName = "LOGAN Interplanetary/Acacias Axe";   // as AxePlugin.cpp
 
@@ -329,6 +331,7 @@ protected:
 		{
 			editParameter(kParamProgFirst + uint32_t(m_drag), false);
 			m_touched[m_drag] = Clock::now();
+			m_shownUntil = m_touched[m_drag] + std::chrono::seconds(kShowSeconds);
 			m_drag = -1;
 			repaint();
 			return true;
@@ -443,7 +446,20 @@ protected:
 			return false;
 		if (ev.character >= 0x20 && ev.character != 0x7F)
 		{
-			const std::string longer = cleanName(m_nameText + ev.string);
+			// Through VST3 (Cubase hands keys to the view, IPlugView::onKeyDown) DPF fills only
+			// `character`, not `string`: make the UTF-8 from the code point then.
+			std::string typed = ev.string;
+			if (typed.empty())
+			{
+				const uint32_t c = ev.character;
+				if (c < 0x80)
+					typed = char(c);
+				else if (c < 0x800)
+					typed = { char(0xC0 | c >> 6), char(0x80 | (c & 0x3F)) };
+				else if (c < 0x10000)
+					typed = { char(0xE0 | c >> 12), char(0x80 | (c >> 6 & 0x3F)), char(0x80 | (c & 0x3F)) };
+			}
+			const std::string longer = cleanName(m_nameText + typed);
 			if (longer.size() > m_nameText.size())
 			{
 				m_nameText = longer;
@@ -457,6 +473,11 @@ protected:
 	{
 		m_size.idle();
 		m_bar.idle();
+		if (m_shown >= 0 && m_drag != m_shown && Clock::now() >= m_shownUntil)
+		{
+			m_shown = -1;                           // the display back to the firmware's
+			repaint();
+		}
 		if (m_romChecking && Clock::now() - m_romAskedAt > std::chrono::seconds(15))
 		{
 			m_romChecking = false;
@@ -487,6 +508,8 @@ private:
 	{
 		v = std::clamp(v, 0, int(kProg[p].max));
 		m_touched[p] = Clock::now();
+		m_shown = int(p);                           // the display shows it (drawShownValue)
+		m_shownUntil = m_touched[p] + std::chrono::seconds(kShowSeconds);
 		if (m_selected != int(p))
 		{
 			m_selected = int(p);
@@ -734,6 +757,11 @@ private:
 			drawTapeDisplay();
 			return;
 		}
+		if (running && m_shown >= 0 && m_naming < 0)
+		{
+			drawShownValue(unsigned(m_shown));
+			return;
+		}
 		char name[8] = "---";
 		if (running)
 			programName(m_panel.program % kNumPrograms, name);
@@ -809,6 +837,37 @@ private:
 		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
 		fillColor(kInkDim);
 		text(lx + 9, ly + 1, "MIDI", nullptr);
+	}
+
+	/// A fader in the hand (and for a few seconds after): its value where the program number
+	/// is, its number and name beside it.
+	void drawShownValue(unsigned p)
+	{
+		const ProgParam &pp = kProg[p];
+		const unsigned v = std::min(unsigned(m_value[p]), unsigned(pp.max));
+		char val[16];
+		if (pp.positions != nullptr)
+			std::snprintf(val, sizeof(val), "%s", pp.positions[v]);
+		else
+			std::snprintf(val, sizeof(val), "%02u", v);
+		const float cx = kProgDisplay.x + kProgNumberW / 2, cy = kProgDisplay.y + kProgDisplay.h / 2 + 1;
+		fontSize(28);
+		Rectangle<float> bounds;
+		textBounds(0, 0, val, nullptr, bounds);
+		if (bounds.getWidth() > kProgNumberW - 12)
+			fontSize(28 * (kProgNumberW - 12) / bounds.getWidth());
+		textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
+		fillColor(kLed);
+		text(cx, cy, val, nullptr);
+
+		std::string name = std::to_string(p + 1) + "  ";
+		for (const char *c = pp.name; *c != '\0'; c ++)
+			name += char(std::toupper(static_cast<unsigned char>(*c)));
+		fontSize(13);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		fillColor(kLed);
+		text(kProgName.x, kProgName.y + kProgName.h / 2 + 1, name.c_str(), nullptr);
+		drawHeaderButtons();
 	}
 
 	/// Tape mode: the unit's four LED digits as it lights them, and what the tape is doing.
@@ -1085,6 +1144,8 @@ private:
 	Clock::time_point m_touched[kNumProgParams] {};
 	int m_drag = -1, m_hover = -1;
 	int m_selected = 0;                         // the last fader touched (the red mark)
+	int m_shown = -1;                           // the fader whose value the display shows
+	Clock::time_point m_shownUntil {};
 	std::string m_names[kNumUserPrograms];      // the user programs' names ("names" state)
 	int m_naming = -1;                          // the user program whose name is being typed
 	std::string m_nameText;
