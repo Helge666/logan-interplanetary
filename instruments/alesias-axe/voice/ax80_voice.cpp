@@ -138,6 +138,7 @@ struct Voice
 	OnePole vcf_s, vca_s;
 	double s[4] = {};              // filter stage states (TPT integrators)
 	double dcA = 0.0, dcB = 0.0;   // input coupling (10 uF into the CEM's 1k/900R)
+	uint32_t noise = 1;            // LCG for the circuit noise
 };
 
 } // namespace
@@ -181,6 +182,7 @@ struct AX80Voices::Impl
 			sum += fir[i];
 		}
 		for (double &c : fir) c /= sum;
+		for (int i = 0; i < kVoices; i++) v[i].noise = 0x9e3779b9u * uint32_t(i + 1);
 		for (Voice &vo : v)
 		{
 			vo.vcf_s.set(1000.0 / (2.0 * kPi * t.cvSmoothMs), fs);
@@ -355,7 +357,9 @@ struct AX80Voices::Impl
 		double sigma = 0.0, gpow = 1.0;
 		for (int i = 3; i >= 0; i--) { sigma += gpow * vo.s[i] * (1.0 - G); gpow *= G; }
 		const double comp = 1.0 + t.resComp * k;
-		const double x_in = comp * mix;
+		vo.noise = vo.noise * 1664525u + 1013904223u;
+		const double hiss = t.noiseLevel * (double(vo.noise >> 8) / double(1u << 24) - 0.5);
+		const double x_in = comp * (mix + hiss);
 		const double u_lin = (x_in - k * sigma) / (1.0 + k * G4);
 		const double fd = t.filterDrive;
 		double u = std::tanh(fd * u_lin) / fd;

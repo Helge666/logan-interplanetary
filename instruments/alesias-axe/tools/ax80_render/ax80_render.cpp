@@ -50,7 +50,7 @@ static void apply_tuning(alesias::Tuning &t, const char *spec)
 		{ "mixerDrive", &t.mixerDrive }, { "mixerTaper", &t.mixerTaper },
 		{ "vcfLowHz", &t.vcfLowHz }, { "vcfOctaves", &t.vcfOctaves },
 		{ "resMax", &t.resMax }, { "resComp", &t.resComp }, { "filterDrive", &t.filterDrive },
-		{ "vcaOffset", &t.vcaOffset }, { "cvSmoothMs", &t.cvSmoothMs },
+		{ "vcaOffset", &t.vcaOffset }, { "cvSmoothMs", &t.cvSmoothMs }, { "noiseLevel", &t.noiseLevel },
 		{ "hpfMinHz", &t.hpfMinHz }, { "hpfMaxHz", &t.hpfMaxHz },
 		{ "hpfThreshold", &t.hpfThreshold }, { "outputGain", &t.outputGain },
 	};

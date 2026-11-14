@@ -40,10 +40,12 @@ Each phase ends with a check that can fail.
    - `tools/ax80_render` renders a score to WAV (about 10x real time with the firmware).
    - All 32 factory presets render; a first listening file is in
      `work/alesias-axe/phase3/`.
-   - Check still open: static waveforms against the publicsamples recordings. Their audio is
-     a separate download, about 1.5 GB, which needs the owner's OK.
-   - Guesses, collected in `Tuning`: mixer taper and drive, ramp and sub levels, filter base
-     frequency and resonance range, HPF range.
+   - Checked against the publicsamples recordings (downloaded to `research/`): tuning, ramp
+     direction, resonance ringing. Their patch data is unknown, so they can't calibrate
+     levels.
+   - Calibrated: the filter scale, from the service manual's resonance adjustment (233 Hz).
+     The model reproduces it.
+   - Still guesses, collected in `Tuning`: mixer taper and drive, sub level, HPF range.
    - Soft sync is not modelled yet (it plays as hard sync).
 4. **Plugin.** DPF like the Ostrich instruments: CLAP and VST3, Windows and Linux, standalone.
    Core and voice run in real time.

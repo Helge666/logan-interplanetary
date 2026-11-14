@@ -118,8 +118,33 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
   - ch 0 = PW: 0 = square, up to 57343 (narrow), moved by LFO and envelope;
   - ch 1 = resonance, ch 2 = DCO1 level (mostly 65535), ch 3 = DCO2 level;
   - ch 4 = HPF: 0 in most presets, 65535 in preset 04.
-- **VCF tracking.** With the keys at C3/C4/C5 the VCF word rises by at most 6120 per octave
-  (presets 0x15, 0x16). Taken as 100 % tracking, the full word spans 10.7 octaves.
+- **Program format.** 45 bytes, byte i = panel parameter i+1 in the service manual's
+  numbering (1 FREQ RANGE, 2 WAVE, 3 PW, 4 PWM, 5 SUBOSC, 6 OSC-1 LEVEL, 13 OSC-2 LEVEL,
+  14 CUT OFF FREQ, 15 RESONANCE, 16 EG DEPTH, 17 KEY FOLLOW, 18 KEY VELOCITY, 19 HPF,
+  20 LFO, 24 LFO SELECT, 25-28 ADSR, 29 KEY FOLLOW, 31 KEY VELOCITY, 32 LEVEL; the rest not
+  named yet). Values 0-99. The handler table at 0x4B3B is in the same order. Level,
+  resonance and HPF reach their CVs linearly (value / 99 x 65535).
+  `tools/make_patch_nvram.py` writes a changed preset as user program 0x20.
+- **VCF tracking.** With the keys at C3/C4/C5 the VCF word rises by 6120 per octave at KEY
+  FOLLOW 99 (presets 0x15, 0x16) and in proportion below (58 gives 3576). Taken as 100 %
+  tracking, the full word spans 10.7 octaves.
+- **VCF scale, absolute.** The service manual's resonance adjustment (7-4) sets, on P1, OSC
+  levels 0, cutoff 50, resonance 99, EG depth 50, sustain 99, key follow 0. Each voice is then
+  trimmed to oscillate at 233 Hz (A#3). The firmware sends VCF word 32896 and RES word 65535
+  for it. So the cutoff is 5.6 Hz x 2^(10.71 x word / 65535): 5.6 Hz to about 9.4 kHz.
+  The model, given that patch, oscillates at 233.0 Hz.
+- **Sawtooth level.** Adjustment 7-2 trims the ramps to 10 Vpp (IC101 pin 1); 7-3 trims each
+  DCO1 ramp so that PW 0 gives a 50 % square, so the PW threshold at 0 is half the ramp.
+
+### Against the publicsamples recordings (14.11.2026)
+
+41 user patches of a real unit, 44.1 kHz; their patch data is unknown.
+- **Tuning:** within ±1.5 cent over three octaves (the unit was tuned with TUNE); the
+  model's C4 is 260.7 Hz (-6 cent), since its TUNE pot sits at mid-scale.
+- **Sawtooth:** rising ramp, sharp drop, as modelled. The resonance rings after each drop.
+- **Square tops** droop as through a 40-60 Hz first-order high-pass (Wobble Square); the
+  model gives 19 Hz with the HPF at 0. The patch's own HPF setting is unknown, so this is
+  not yet a correction.
 - **Refresh.**
   - The per-voice CVs (mux 0, 1, 3, 4) are refreshed about every 15 ms (66 Hz).
   - The shared CVs (mux 2) are refreshed about every 7.5 ms (132 Hz).

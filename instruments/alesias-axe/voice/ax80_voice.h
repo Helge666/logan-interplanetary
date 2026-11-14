@@ -42,12 +42,15 @@ struct Tuning
 	double mixerDrive      = 1.6;       ///< CEM3372 mixer input: tanh(drive * x) / drive
 	double mixerTaper      = 4.0;       ///< "audio taper": (e^(t x) - 1) / (e^t - 1)
 	// CEM3372 filter.
-	double vcfLowHz        = 16.0;      ///< cutoff at VCF word 0
+	double vcfLowHz        = 5.61;      ///< cutoff at VCF word 0.  Service manual 7-4: cutoff 50,
+	                                    ///< EG depth 50, sustain 99, resonance 99 oscillates at
+	                                    ///< 233 Hz; the firmware sends word 32896 for that.
 	double vcfOctaves      = 10.71;     ///< over the full word: presets 0x15/0x16 track the keys
 	                                    ///< with 6120 per octave, taken as 100 %
 	double resMax          = 4.2;       ///< feedback at RES word 0xFFFF (4 = oscillation)
 	double resComp         = 1.0;       ///< "constant loudness": input gain 1 + resComp * k
 	double filterDrive     = 1.0;       ///< tanh in the filter's input stage
+	double noiseLevel      = 1.0e-5;    ///< circuit noise at the filter input (starts oscillation)
 	// Final VCA: linear, off below 85 mV of 5 V.
 	double vcaOffset       = 0.085 / 5.0;
 	double cvSmoothMs      = 1.0;       ///< RC on the VCF/VCA control pins
