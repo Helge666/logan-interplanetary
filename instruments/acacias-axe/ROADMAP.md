@@ -79,6 +79,18 @@ Each phase ends with a check that can fail.
      time: 0x00 -50.0 cent, 0x80 -0.1, 0xFF +49.2 (C4, rev. K). Its 0 is now in tune; before,
      the A/D sat at 0x70 (the 2.2 V the schematic gives), 6 cent flat: sessions saved before
      sound 6 cent higher now.
+   - Pots and wheels (15.11.2026, layout from the owner's sketch): a column of the unit's
+     four pots left of the first row, which moved right to end where the second does; the
+     panel is 1144 wide now (was 1240), the faders unchanged. TUNE, OUTPUT (the volume),
+     PITCH BEND (AN2, the bend range: 0x40 3 semitones, 0x80 6, 0xFF 12, for MIDI's bend
+     and the lever alike) and MODULATION (AN5, the mod wheel's depth). Under them the
+     unit's membrane keys M.WHEEL OSC and VCF (red frame instead of the unit's LED). The
+     firmware: modulation = min(255, (AN3 ^ 0xFF) + CC1 * 2) * AN5 / 256 goes to the DCOs'
+     LFO depth only with VV:0A bit 7 (OSC), to the VCF's with bit 6 (VCF); both off after
+     power-on. Checked headless: bend range 2 gives +199 cent, 12 gives +1199; on program
+     05 the vibrato's span is 19 cent without the wheel, 172 with it at 50 %, 308 at 100 %,
+     19 with M.WHEEL OSC off. "AX80" in Arial where the system has it (Liberation Sans on
+     Linux), else in DejaVu Sans; Arial is not shipped.
    - Tape (14.11.2026): TAPE loads, verifies and saves banks A and B as WAV through the
      unit's own routines (analysis/HARDWARE.md "Tape"). Checked: the Jexus tape loads; a
      save loads and verifies again (revisions I, K, L); headless in the plugin. The jobs
@@ -104,8 +116,8 @@ Each phase ends with a check that can fail.
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.
-   - Left: the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels as
-     controls; telling the host about value changes the firmware makes.
+   - Left: the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); telling the
+     host about value changes the firmware makes.
    - The panel's look stays as it is (owner, 14.11.2026: it stands on its own); details may
      follow.
    - Panel (owner, 14.11.2026): not a 1:1 copy. The AX-80 shows each parameter as a bar

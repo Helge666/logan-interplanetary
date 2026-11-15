@@ -165,6 +165,23 @@ constexpr size_t   kTapeBytes = 0xC342 - kTapeFrom;   ///< and the checksum (0xB
 constexpr uint8_t  kKeyEdit = 0x2E;        ///< the EDIT key's 8279 code
 constexpr int      kAnPara = 6;            ///< IC2 AN6: the PARA pot
 constexpr int      kAnTune = 7;            ///< IC2 AN7: the TUNE pot
+constexpr int      kAnBendWidth = 2;       ///< IC2 AN2: the PITCH BEND pot (the bend's range)
+constexpr int      kAnModWidth = 5;        ///< IC2 AN5: the MODULATION pot (its range)
+constexpr int      kAnModWheel = 3;        ///< IC2 AN3: the mod lever, read inverted (0xFF: at rest)
+constexpr uint16_t kVvWheel   = 0xFF0A;    ///< VV:0A, bit 7 M.WHEEL OSC, bit 6 M.WHEEL VCF
+constexpr uint16_t kVvWheelOsc = 0xFF4C;   ///< VV:4C, the wheel's share of the DCOs' LFO depth
+constexpr uint16_t kVvWheelVcf = 0xFF4D;   ///< VV:4D, its share of the VCF's LFO depth
+
+/// The PITCH BEND pot's reading for a range in semitones: the firmware bends linearly up to
+/// an octave at 0xFF (measured, rev. K: 0x40 3 semitones, 0x80 6).
+inline uint8_t bendReading(float semitones)
+{
+	return uint8_t(std::clamp(std::lround(semitones * (255.0f / 12.0f)), 0L, 255L));
+}
+inline uint8_t modReading(float percent)
+{
+	return uint8_t(std::clamp(std::lround(percent * 2.55f), 0L, 255L));
+}
 
 /// The TUNE pot's A/D reading for `cents`.  Measured on the firmware (rev. K, DCO1's
 /// divisor for C4): 0x00 gives -50.0 cent, 0x80 -0.1, 0xFF +49.2, in steps of 0.4 to 0.9
@@ -520,26 +537,26 @@ protected:
 
 	void initParameter(uint32_t index, Parameter &p) override
 	{
-		if (index == kParamVolume)
+		if (const PotInfo *pot = potFor(index))
 		{
 			p.hints = kParameterIsAutomatable;
-			p.name = "Volume";
-			p.symbol = "volume";
-			p.unit = "dB";
-			p.ranges.def = 0.0f;
-			p.ranges.min = -40.0f;
-			p.ranges.max = 12.0f;
+			p.name = pot->name;
+			p.symbol = pot->symbol;
+			p.unit = pot->unit;
+			p.ranges.def = pot->def;
+			p.ranges.min = pot->min;
+			p.ranges.max = pot->max;
 			return;
 		}
-		if (index == kParamTune)
+		if (index == kParamWheelOsc || index == kParamWheelVcf)
 		{
-			p.hints = kParameterIsAutomatable;
-			p.name = "Tune";
-			p.symbol = "tune";
-			p.unit = "cent";
-			p.ranges.def = 0.0f;
-			p.ranges.min = -50.0f;
-			p.ranges.max = 50.0f;
+			// The unit's two keys under the wheels: where the mod wheel goes.
+			p.hints = kParameterIsAutomatable | kParameterIsBoolean | kParameterIsInteger;
+			p.name = index == kParamWheelOsc ? "Mod wheel to OSC" : "Mod wheel to VCF";
+			p.symbol = index == kParamWheelOsc ? "wheel_osc" : "wheel_vcf";
+			p.ranges.def = index == kParamWheelOsc ? 1.0f : 0.0f;
+			p.ranges.min = 0.0f;
+			p.ranges.max = 1.0f;
 			return;
 		}
 		if (index == kParamDual)
@@ -584,6 +601,14 @@ protected:
 			return m_dual.load() ? 1.0f : 0.0f;
 		if (index == kParamTune)
 			return m_tuneCents.load();
+		if (index == kParamBend)
+			return m_bendRange.load();
+		if (index == kParamWheelOsc)
+			return m_wheelOsc.load() ? 1.0f : 0.0f;
+		if (index == kParamWheelVcf)
+			return m_wheelVcf.load() ? 1.0f : 0.0f;
+		if (index == kParamMod)
+			return m_modRange.load();
 		if (index >= kParamProgFirst && index < kParamProgEnd)
 			return float(m_shown[index - kParamProgFirst].load());
 		return 0.0f;
@@ -600,6 +625,21 @@ protected:
 		if (index == kParamTune)
 		{
 			m_tuneCents.store(std::clamp(value, -50.0f, 50.0f));
+			return;
+		}
+		if (index == kParamBend)
+		{
+			m_bendRange.store(std::clamp(value, 0.0f, 12.0f));
+			return;
+		}
+		if (index == kParamWheelOsc || index == kParamWheelVcf)
+		{
+			(index == kParamWheelOsc ? m_wheelOsc : m_wheelVcf).store(value > 0.5f);
+			return;
+		}
+		if (index == kParamMod)
+		{
+			m_modRange.store(std::clamp(value, 0.0f, 100.0f));
 			return;
 		}
 		if (index == kParamDual)
@@ -953,6 +993,13 @@ protected:
 		m->core.set_analog(kAnTune, tuneReading(tune - (detune ? kDualDetuneCents : 0.0f)));
 		if (m2 != nullptr)
 			m2->core.set_analog(kAnTune, tuneReading(tune + kDualDetuneCents));
+		for (Machine *u : { m, m2 })
+			if (u != nullptr)
+			{
+				u->core.set_analog(kAnBendWidth, bendReading(m_bendRange.load()));
+				u->core.set_analog(kAnModWidth, modReading(m_modRange.load()));
+				syncWheel(*u);
+			}
 
 		for (uint32_t done = 0; done < frames; )
 		{
@@ -1078,6 +1125,23 @@ private:
 			for (uint32_t b = 0; b < n; b ++)
 				m2.core.midi_in(m2.now(), d[b]);
 		});
+	}
+
+	/// M.WHEEL OSC and VCF as the host has them.  On the unit two keys toggle VV:0A's bits
+	/// (0x448D, 0x44CC; key codes 0x22 and 0x24); after power-on both are off.  Set here
+	/// directly, as a key would (it also clears the wheel's share when it goes off), so
+	/// that tape or edit mode cannot swallow it.
+	void syncWheel(Machine &u)
+	{
+		const uint8_t now = u.peek(kVvWheel);
+		const uint8_t want = uint8_t((now & 0x3F) | (m_wheelOsc.load() ? 0x80 : 0) | (m_wheelVcf.load() ? 0x40 : 0));
+		if (now == want)
+			return;
+		u.poke(kVvWheel, want);
+		if (!(want & 0x80))
+			u.poke(kVvWheelOsc, 0);
+		if (!(want & 0x40))
+			u.poke(kVvWheelVcf, 0);
 	}
 
 	/// What the firmware now has: the panel's values, the session, the battery RAM.
@@ -1350,6 +1414,9 @@ private:
 		auto m = std::make_unique<Machine>();
 		m->rate = rate;
 		m->core.set_analog(kAnTune, tuneReading(cents));
+		m->core.set_analog(kAnBendWidth, bendReading(m_bendRange.load()));
+		m->core.set_analog(kAnModWidth, modReading(m_modRange.load()));
+		m->core.set_analog(kAnModWheel, 0xFF);   // the lever at rest: only MIDI's wheel
 		m->core.loadMaskRom(mask.data(), mask.size());
 		m->core.loadProgramRom(program.data(), program.size());
 		if (!nvram.empty())
@@ -1851,6 +1918,8 @@ private:
 	Editor m_editor2;
 	std::atomic<bool> m_dual { false };
 	std::atomic<float> m_tuneCents { 0.0f };
+	std::atomic<float> m_bendRange { kPots[2].def }, m_modRange { kPots[3].def };
+	std::atomic<bool> m_wheelOsc { true }, m_wheelVcf { false };
 	bool m_dualChanged = false;                 // for the worker, under m_workLock
 	float m_dualMix = 0.0f;
 	HeldNotes m_held;                           // audio thread

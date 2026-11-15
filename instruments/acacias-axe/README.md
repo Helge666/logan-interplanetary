@@ -11,7 +11,7 @@ analog voices after the schematics. Everything the firmware does comes along by 
 envelopes and LFOs with their steps and quirks, the 32 factory programs, banks A and B, even
 the cassette interface.
 
-![Acacia's Axe: the faders of the AX-80's program, the display and the volume knob](docs/panel.png)
+![Acacia's Axe: the faders of the AX-80's program, the display and the unit's four pots](docs/panel.png)
 
 ![The program browser: factory programs by type, banks A and B, search, and what to do with a sound](docs/browser.png)
 
@@ -59,7 +59,16 @@ standalone on Linux. No macOS build.
 
 ## Playing
 
-- **TUNE**, the knob left of the display, is the unit's own: ±50 cents (double-click: 0).
+- **The pots** left of the faders are the unit's own (drag up and down, double-click for
+  the default; the display shows the value):
+  - **TUNE**: ±50 cents.
+  - **OUTPUT**: the volume, -40 to +12 dB.
+  - **PITCH BEND**: how far the pitch wheel bends, 0 to 12 semitones (default 2).
+  - **MODULATION**: how deep the mod wheel goes, 0 to 100 % (default 50).
+- **M.WHEEL OSC / M.WHEEL VCF**, the two keys under the pots, are the unit's too: the mod
+  wheel deepens the LFO on the oscillators (vibrato), on the filter, or both. A red frame
+  means on. On the unit both are off after power-on; here OSC starts on, so that the mod
+  wheel does something at once.
 - **DUAL**, at the bottom of the panel: on and off at any time; notes held go on.
 - **Programs:** the arrows beside the display, or the cursor keys up and down, step through
   them. A click on the program number opens the browser; a click on a program there plays it.

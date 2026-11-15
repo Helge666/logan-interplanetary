@@ -31,7 +31,7 @@ using namespace axe;
 using Rect = ostrich::BarRect;
 using Clock = std::chrono::steady_clock;
 
-constexpr float kW = 1240.0f, kH = 600.0f;
+constexpr float kW = 1144.0f, kH = 600.0f;     // the faders' rows plus 20 at each side
 constexpr float kBarH = 30.0f, kBarY = kH - kBarH;
 
 // ---- colours -----------------------------------------------------------------------------
@@ -50,6 +50,11 @@ constexpr float kColW = 40.0f, kGroupGap = 18.0f, kSectionPad = 10.0f;
 constexpr float kFaderTop = 34.0f;              // below the section's titles
 constexpr float kRowH = 236.0f;
 constexpr float kRow0 = 76.0f, kRow1 = kRow0 + kRowH + 10.0f;
+
+constexpr float kPotD = 32.0f, kPotLabelH = 15.0f;   // a pot, and its name above it
+constexpr float kPotsPad = 8.0f;                     // the pots' box: above and below
+constexpr float kWheelKeyW = 38.0f, kWheelKeyH = 22.0f;   // M.WHEEL OSC / VCF under the pots
+constexpr float kWheelGap = 6.0f;
 
 struct Group { const char *title; uint8_t params[6]; uint8_t count; };
 struct Section { const char *title; float row; Group groups[4]; uint8_t count; };
@@ -73,6 +78,9 @@ struct Layout
 	Rect section[kNumSections];
 	Rect group[kNumSections][4];
 	Rect fader[kNumProgParams];
+	Rect pots;                      ///< the column of pots left of the first row
+	Rect pot[kNumPots];
+	Rect wheel[2];                  ///< M.WHEEL OSC, M.WHEEL VCF
 
 	Layout()
 	{
@@ -93,6 +101,30 @@ struct Layout
 			section[s] = { x[r], sec.row, gx + kSectionPad - x[r], kRowH };
 			x[r] = gx + kSectionPad + 14.0f;
 		}
+		// The first row ends where the second does; the pots take the room it leaves.
+		const float dx = x[1] - x[0];
+		for (int s = 0; s < kNumSections; s ++)
+			if (kSections[s].row == kRow0)
+			{
+				section[s].x += dx;
+				for (int g = 0; g < kSections[s].count; g ++)
+				{
+					group[s][g].x += dx;
+					for (int i = 0; i < kSections[s].groups[g].count; i ++)
+						fader[kSections[s].groups[g].params[i] - 1].x += dx;
+				}
+			}
+		pots = { 20.0f, kRow0, dx - 14.0f, kRowH };
+		// Four pots, then the unit's two M.WHEEL keys side by side (a red frame instead of
+		// the unit's LED beside each key: the column is too narrow for it).
+		const float keysH = kWheelKeyH + 8.0f;
+		const float slot = (kRowH - 2 * kPotsPad - keysH) / float(kNumPots);
+		for (unsigned k = 0; k < kNumPots; k ++)
+			pot[k] = { pots.x + (pots.w - kPotD) / 2, pots.y + kPotsPad + slot * float(k) + kPotLabelH, kPotD, kPotD };
+		const float wx = pots.x + (pots.w - 2 * kWheelKeyW - kWheelGap) / 2;
+		const float wy = pots.y + pots.h - kPotsPad - kWheelKeyH;
+		for (int w = 0; w < 2; w ++)
+			wheel[w] = { wx + float(w) * (kWheelKeyW + kWheelGap), wy, kWheelKeyW, kWheelKeyH };
 	}
 };
 const Layout &layout()
@@ -112,17 +144,17 @@ inline Rect barRect(const Rect &f)
 // ---- the header ----------------------------------------------------------------------------
 
 // The display: the number in LEDs, then a factory program's name as the panel prints it.
-const Rect kProgDisplay { 470.0f, 16.0f, 290.0f, 44.0f };
+const Rect kProgDisplay { kW / 2 - 145.0f, 16.0f, 290.0f, 44.0f };   // centred, the arrows beside it
 constexpr float kProgNumberW = 96.0f;
 const Rect kProgName    { kProgDisplay.x + kProgNumberW, kProgDisplay.y, kProgDisplay.w - kProgNumberW, kProgDisplay.h };
 const Rect kProgDown    { kProgDisplay.x - 34.0f, 24.0f, 28.0f, 28.0f };
 const Rect kProgUp      { kProgDisplay.x + kProgDisplay.w + 6.0f, 24.0f, 28.0f, 28.0f };
-const Rect kWrite       { kProgUp.x + kProgUp.w + 22.0f, 25.0f, 84.0f, 26.0f };
-const Rect kBrowse      { kWrite.x + kWrite.w + 8.0f, 25.0f, 96.0f, 26.0f };
+const Rect kBrowse      { kW - 20.0f - 96.0f, 25.0f, 96.0f, 26.0f };   // flush with the rows
+const Rect kWrite       { kBrowse.x - 8.0f - 84.0f, 25.0f, 84.0f, 26.0f };
 
 // The program browser lies over the faders: sources on the left, the programs in two
 // columns of 16 (as the unit's number keys), what can be done on the right.
-const Rect kBrowser   { 20.0f, 70.0f, 1200.0f, 494.0f };
+const Rect kBrowser   { 20.0f, 70.0f, kW - 40.0f, 494.0f };
 const Rect kBrSearch  { kBrowser.x + 236.0f, kBrowser.y + 12.0f, 300.0f, 28.0f };
 const Rect kBrClose   { kBrowser.x + kBrowser.w - 14.0f - 96.0f, kBrowser.y + 12.0f, 96.0f, 28.0f };
 const Rect kBrSources { kBrowser.x + 14.0f, kBrowser.y + 54.0f, 210.0f, kBrowser.h - 68.0f };
@@ -147,9 +179,6 @@ constexpr int kNumFactoryTypes = int(sizeof(kFactoryTypes) / sizeof(kFactoryType
 // Small line icons for the browser's buttons.
 enum Icon { kIconNone, kIconWrite, kIconBrowse, kIconRename, kIconOpen, kIconSave, kIconPin,
             kIconTape, kIconVerify, kIconStop, kIconSearch, kIconClose };
-const Rect kKnob        { 1150.0f, 12.0f, 50.0f, 50.0f };
-const Rect kTuneKnob    { 372.0f, 12.0f, 50.0f, 50.0f };   // the unit's TUNE pot
-constexpr float kTuneCents = 50.0f;            // its range: what the firmware makes of the A/D
 
 // The bar: MIDI IN and BUFFER (the standalone) at the right, the status line takes the rest.
 constexpr float kBarBtnH = 18.0f, kBarBtnY = kBarY + (kBarH - kBarBtnH) / 2;
@@ -157,10 +186,11 @@ const Rect kMidiIn    { kW - 16.0f - 240.0f, kBarBtnY, 240.0f, kBarBtnH };
 const Rect kBufferBtn { kMidiIn.x - 8.0f - 150.0f, kBarBtnY, 150.0f, kBarBtnH };
 
 // While ROM images are missing they take the place of the faders.
-const Rect kRomBox    { 120.0f, 140.0f, 1000.0f, 260.0f };
-const Rect kRomChoose { 150.0f, 330.0f, 160.0f, 28.0f };
+const Rect kRomBox    { (kW - 1000.0f) / 2, 140.0f, 1000.0f, 260.0f };
+const Rect kRomChoose { kRomBox.x + 30.0f, 330.0f, 160.0f, 28.0f };
 
 constexpr double kFollowAfterSeconds = 0.6;     // a fader let go follows the firmware again
+constexpr int kShownPot = 100;                  // m_shown: a pot's value (100 + its index)
 constexpr int kShowSeconds = 5;                 // a fader's value stays in the display after it
 
 constexpr const char *kSettingsName = "LOGAN Interplanetary/Acacias Axe";   // as AxePlugin.cpp
@@ -175,6 +205,15 @@ public:
 		: UI(DISTRHO_UI_DEFAULT_WIDTH, DISTRHO_UI_DEFAULT_HEIGHT, true)
 	{
 		loadSharedResources();
+		// Arial is not ours to ship: use the system's copy, or Liberation Sans, if there.
+		for (const char *path : { "C:\\Windows\\Fonts\\arial.ttf",
+		                          "/System/Library/Fonts/Supplemental/Arial.ttf",
+		                          "/Library/Fonts/Arial.ttf",
+		                          "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
+		                          "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+		                          "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf" })
+			if ((m_arial = createFontFromFile("arial", path)) >= 0)
+				break;
 		std::memset(&m_panel, 0, sizeof(m_panel));
 		m_bar.place(kMidiIn, kBufferBtn);
 	}
@@ -182,12 +221,12 @@ public:
 protected:
 	void parameterChanged(uint32_t index, float value) override
 	{
-		if (index == kParamVolume)
-			m_volumeDb = value;
-		else if (index == kParamDual)
+		if (index == kParamDual)
 			m_dual = value > 0.5f;
-		else if (index == kParamTune)
-			m_tuneCents = value;
+		else if (index == kParamWheelOsc || index == kParamWheelVcf)
+			m_modTo[index == kParamWheelVcf] = value > 0.5f;
+		else if (potFor(index) != nullptr)
+			m_pot[potFor(index) - kPots] = value;
 		else if (index >= kParamProgFirst && index < kParamProgEnd)
 		{
 			const unsigned p = index - kParamProgFirst;
@@ -361,22 +400,32 @@ protected:
 				repaint();
 				return true;
 			}
-			if (kKnob.contains(x, y) || kTuneKnob.contains(x, y))
-			{
-				m_knobParam = kKnob.contains(x, y) ? kParamVolume : kParamTune;
-				const auto now = Clock::now();
-				if (m_knobParam == kParamTune && now - m_tuneClickAt < std::chrono::milliseconds(350))
+			for (int w = 0; w < 2; w ++)
+				if (!m_browser && layout().wheel[w].contains(x, y))
 				{
-					setKnob(kParamTune, 0.0f, true);    // a double click: back to 0
-					m_tuneClickAt = {};
+					const uint32_t param = w ? kParamWheelVcf : kParamWheelOsc;
+					m_modTo[w] = !m_modTo[w];
+					editParameter(param, true);
+					setParameterValue(param, m_modTo[w] ? 1.0f : 0.0f);
+					editParameter(param, false);
+					repaint();
 					return true;
 				}
-				if (m_knobParam == kParamTune)
-					m_tuneClickAt = now;
-				m_dragKnob = true;
+			if (const int k = potAt(x, y); k >= 0)
+			{
+				const auto now = Clock::now();
+				if (k == m_potClicked && now - m_potClickAt < std::chrono::milliseconds(350))
+				{
+					setPot(unsigned(k), kPots[k].def, true);    // a double click: back to its default
+					m_potClicked = -1;
+					return true;
+				}
+				m_potClicked = k;
+				m_potClickAt = now;
+				m_potDrag = k;
 				m_dragY = y;
-				m_dragStartDb = knobValue(m_knobParam);
-				editParameter(m_knobParam, true);
+				m_dragStart = m_pot[k];
+				editParameter(kPots[k].param, true);
 				return true;
 			}
 			if (m_browser)
@@ -401,31 +450,45 @@ protected:
 			repaint();
 			return true;
 		}
-		if (m_dragKnob)
+		if (m_potDrag >= 0)
 		{
-			m_dragKnob = false;
-			editParameter(m_knobParam, false);
+			editParameter(kPots[m_potDrag].param, false);
+			m_shownUntil = Clock::now() + std::chrono::seconds(kShowSeconds);
+			m_potDrag = -1;
 			return true;
 		}
 		return false;
 	}
 
-	// ---- the knobs: VOLUME (dB) and TUNE (cents) ----------------------------------------
+	// ---- the pots: TUNE, OUTPUT, PITCH BEND, MODULATION -----------------------------------
 
-	float knobValue(uint32_t param) const { return param == kParamTune ? m_tuneCents : m_volumeDb; }
-
-	/// `alone`: one change (a scroll, a double click), not part of a drag.
-	void setKnob(uint32_t param, float v, bool alone)
+	int potAt(float x, float y) const
 	{
-		if (param == kParamTune)
-			v = m_tuneCents = std::fmax(-kTuneCents, std::fmin(kTuneCents, v));
-		else
-			v = m_volumeDb = std::fmax(-40.0f, std::fmin(12.0f, v));
+		if (m_browser || romSetup())
+			return -1;
+		for (unsigned k = 0; k < kNumPots; k ++)
+		{
+			const Rect &r = layout().pot[k];
+			const float cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+			if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= (r.w / 2 + 4) * (r.w / 2 + 4))
+				return int(k);
+		}
+		return -1;
+	}
+
+	/// `alone`: one change (a scroll, a double click), not part of a drag.  The display
+	/// shows the value, as for a fader.
+	void setPot(unsigned k, float v, bool alone)
+	{
+		const PotInfo &pi = kPots[k];
+		v = m_pot[k] = std::fmax(pi.min, std::fmin(pi.max, v));
 		if (alone)
-			editParameter(param, true);
-		setParameterValue(param, v);
+			editParameter(pi.param, true);
+		setParameterValue(pi.param, v);
 		if (alone)
-			editParameter(param, false);
+			editParameter(pi.param, false);
+		m_shown = kShownPot + int(k);
+		m_shownUntil = Clock::now() + std::chrono::seconds(kShowSeconds);
 		repaint();
 	}
 
@@ -434,10 +497,15 @@ protected:
 		const float s = m_size.mouseScale();
 		const float x = float(ev.pos.getX()) / s, y = float(ev.pos.getY()) / s;
 		const Rect dual = dualRect();
-		const bool wasHot = kWrite.contains(m_mx, m_my) || kBrowse.contains(m_mx, m_my) || dual.contains(m_mx, m_my);
+		const Rect &w0 = layout().wheel[0], &w1 = layout().wheel[1];
+		auto hotAt = [&](float hx, float hy) {
+			return kWrite.contains(hx, hy) || kBrowse.contains(hx, hy) || dual.contains(hx, hy)
+				|| w0.contains(hx, hy) || w1.contains(hx, hy);
+		};
+		const bool wasHot = hotAt(m_mx, m_my);
 		m_mx = x;
 		m_my = y;
-		if (wasHot != (kWrite.contains(x, y) || kBrowse.contains(x, y) || dual.contains(x, y)))
+		if (wasHot != hotAt(x, y))
 			repaint();                              // the header buttons' hover marks
 		if (m_bar.motion(x, y))
 			return true;
@@ -446,10 +514,11 @@ protected:
 			setFromY(unsigned(m_drag), y);
 			return true;
 		}
-		if (m_dragKnob)
+		if (m_potDrag >= 0)
 		{
-			// Volume 0.3 dB, tune 0.2 cent per pixel.
-			setKnob(m_knobParam, m_dragStartDb + (m_dragY - y) * (m_knobParam == kParamTune ? 0.2f : 0.3f), false);
+			// The whole travel in 300 pixels.
+			const PotInfo &pi = kPots[m_potDrag];
+			setPot(unsigned(m_potDrag), m_dragStart + (m_dragY - y) * (pi.max - pi.min) / 300.0f, false);
 			return true;
 		}
 		if (m_browser)
@@ -471,10 +540,9 @@ protected:
 		const float s = m_size.mouseScale();
 		const float x = float(ev.pos.getX()) / s, y = float(ev.pos.getY()) / s;
 		const float dy = float(ev.delta.getY());
-		if (kKnob.contains(x, y) || kTuneKnob.contains(x, y))
+		if (const int k = potAt(x, y); k >= 0)
 		{
-			const uint32_t param = kKnob.contains(x, y) ? kParamVolume : kParamTune;
-			setKnob(param, knobValue(param) + dy, true);
+			setPot(unsigned(k), m_pot[k] + dy * kPots[k].step, true);
 			return true;
 		}
 		if (kProgDisplay.contains(x, y))
@@ -636,7 +704,7 @@ protected:
 	{
 		m_size.idle();
 		m_bar.idle();
-		if (m_shown >= 0 && m_drag != m_shown && Clock::now() >= m_shownUntil)
+		if (m_shown >= 0 && m_drag != m_shown && m_potDrag + kShownPot != m_shown && Clock::now() >= m_shownUntil)
 		{
 			m_shown = -1;                           // the display back to the firmware's
 			repaint();
@@ -877,22 +945,16 @@ private:
 		fill();
 
 		fontFace(NANOVG_DEJAVU_SANS_TTF);
-		textAlign(ALIGN_LEFT | ALIGN_BASELINE);
-		fillColor(kInk);
-		fontSize(26);
-		text(22, 44, "ACACIA'S AXE", nullptr);
-		fontSize(10);
-		fillColor(kInkDim);
-		text(24, 60, "8-VOICE PROGRAMMABLE POLYPHONIC  \xc2\xb7  AX-80 EMULATION", nullptr);
 
+		drawHeader();
 		drawProgram();
-		drawKnob();
 		if (romSetup())
 			drawRomSetup();
 		else if (m_browser)
 			drawBrowser();
 		else
 		{
+			drawPots();
 			for (int sct = 0; sct < kNumSections; sct ++)
 				drawSection(sct);
 		}
@@ -999,6 +1061,55 @@ private:
 		text(f.x + f.w / 2, f.y + f.h - 8, val, nullptr);
 	}
 
+	/// Left the name, the MIDI lamp between it and the display; right of the display what
+	/// is emulated, then WRITE and BROWSE.
+	void drawHeader()
+	{
+		const float midY = kProgDisplay.y + kProgDisplay.h / 2;
+		textAlign(ALIGN_LEFT | ALIGN_BASELINE);
+		fillColor(kInk);
+		fontSize(26);
+		text(20, 38, "ACACIA'S AXE", nullptr);
+		Rectangle<float> b;
+		textBounds(20, 38, "ACACIA'S AXE", nullptr, b);
+		const float titleRight = b.getX() + b.getWidth();
+		fontSize(9.5f);
+		fillColor(kInkDim);
+		text(21, 53, "PROGRAMMABLE POLYPHONIC", nullptr);
+		text(21, 65, "SYNTHESIZER", nullptr);
+
+		// The MIDI lamp.
+		const float lx = (titleRight + kProgDown.x) / 2;
+		beginPath();
+		circle(lx, midY - 6, 4.5f);
+		fillColor((m_panel.flags & 2) ? Color(255, 80, 60) : Color(60, 24, 20));
+		fill();
+		fontSize(8);
+		textAlign(ALIGN_CENTER | ALIGN_BASELINE);
+		fillColor(kInkDim);
+		text(lx, midY + 12, "MIDI", nullptr);
+
+		// "AX80 Emulation", the A slanted; in Arial where the system has it (or its metric
+		// twin Liberation Sans), else in the panel's own font.
+		const float ex = (kProgUp.x + kProgUp.w + kWrite.x) / 2;
+		if (m_arial >= 0)
+			fontFaceId(m_arial);
+		fontSize(18);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		Rectangle<float> bb;
+		const float aw = textBounds(0, 0, "A", nullptr, bb);   // the A's advance
+		const float rest = textBounds(0, 0, "X80 Emulation", nullptr, bb);
+		const float x0 = ex - (aw + rest) / 2;
+		fillColor(kInk);
+		save();
+		translate(x0, midY);
+		skewX(-0.21f);
+		text(0, 0, "A", nullptr);
+		restore();
+		text(x0 + aw, midY, "X80 Emulation", nullptr);
+		fontFace(NANOVG_DEJAVU_SANS_TTF);
+	}
+
 	void drawProgram()
 	{
 		// ◀ [ P01 ] ▶   WRITE
@@ -1088,23 +1199,20 @@ private:
 		const bool running = (m_panel.flags & 1) != 0;
 		actionButton(kWrite, "WRITE", kIconWrite, true, running && m_browser && m_writeMode, false);
 		actionButton(kBrowse, "BROWSE", kIconBrowse, false, running && m_browser && !m_writeMode, false);
-
-		// The MIDI lamp.
-		const float lx = kBrowse.x + kBrowse.w + 24, ly = kBrowse.y + kBrowse.h / 2;
-		beginPath();
-		circle(lx, ly, 4);
-		fillColor((m_panel.flags & 2) ? Color(255, 80, 60) : Color(60, 24, 20));
-		fill();
-		fontSize(8);
-		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
-		fillColor(kInkDim);
-		text(lx + 9, ly + 1, "MIDI", nullptr);
 	}
 
 	/// A fader in the hand (and for a few seconds after): its value where the program number
 	/// is, its number and name beside it.
 	void drawShownValue(unsigned p)
 	{
+		if (p >= unsigned(kShownPot))
+		{
+			const PotInfo &pi = kPots[p - kShownPot];
+			char val[16];
+			std::snprintf(val, sizeof(val), pi.format, double(m_pot[p - kShownPot]));
+			shownValue(val, (std::string(pi.label) + "  " + pi.shown).c_str());
+			return;
+		}
 		const ProgParam &pp = kProg[p];
 		const unsigned v = std::min(unsigned(m_value[p]), unsigned(pp.max));
 		char val[16];
@@ -1112,6 +1220,15 @@ private:
 			std::snprintf(val, sizeof(val), "%s", pp.positions[v]);
 		else
 			std::snprintf(val, sizeof(val), "%02u", v);
+		std::string name = std::to_string(p + 1) + "  ";
+		for (const char *c = pp.name; *c != '\0'; c ++)
+			name += char(std::toupper(static_cast<unsigned char>(*c)));
+		shownValue(val, name.c_str());
+	}
+
+	/// A value where the program number is, what it is beside it.
+	void shownValue(const char *val, const char *name)
+	{
 		const float cx = kProgDisplay.x + kProgNumberW / 2, cy = kProgDisplay.y + kProgDisplay.h / 2 + 1;
 		fontSize(28);
 		Rectangle<float> bounds;
@@ -1121,14 +1238,10 @@ private:
 		textAlign(ALIGN_CENTER | ALIGN_MIDDLE);
 		fillColor(kLed);
 		text(cx, cy, val, nullptr);
-
-		std::string name = std::to_string(p + 1) + "  ";
-		for (const char *c = pp.name; *c != '\0'; c ++)
-			name += char(std::toupper(static_cast<unsigned char>(*c)));
 		fontSize(13);
 		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
 		fillColor(kLed);
-		text(kProgName.x, kProgName.y + kProgName.h / 2 + 1, name.c_str(), nullptr);
+		text(kProgName.x, kProgName.y + kProgName.h / 2 + 1, name, nullptr);
 		drawHeaderButtons();
 	}
 
@@ -1239,39 +1352,82 @@ private:
 		fill();
 	}
 
-	void drawKnob()
+	/// The pots' column, as on the unit's panel: TUNE in its turquoise, the others yellow.
+	void drawPots()
 	{
-		char buf[32];
-		std::snprintf(buf, sizeof(buf), "%+.1f dB", double(m_volumeDb));
-		knob(kKnob, (m_volumeDb + 40.0f) / 52.0f, "VOLUME", buf);
-		std::snprintf(buf, sizeof(buf), "%+.1f cent", double(m_tuneCents));
-		knob(kTuneKnob, (m_tuneCents + kTuneCents) / (2 * kTuneCents), "TUNE", buf);
-	}
-
-	/// A knob, `t` 0..1 over its travel; its name and value at its left.
-	void knob(const Rect &k, float t, const char *label, const char *value)
-	{
-		const float cx = k.x + k.w / 2, cy = k.y + k.h / 2, r = k.w / 2;
+		const Rect &box = layout().pots;
 		beginPath();
-		circle(cx, cy, r);
-		fillColor(Color(44, 45, 50));
+		roundedRect(box.x, box.y, box.w, box.h, 4);
+		fillColor(kSection);
 		fill();
-		strokeColor(Color(96, 98, 104));
-		strokeWidth(2);
+		strokeColor(kSectionEdge);
+		strokeWidth(1);
 		stroke();
-		const float a = float(M_PI) * (0.75f + 1.5f * t);
-		beginPath();
-		moveTo(cx + std::cos(a) * r * 0.3f, cy + std::sin(a) * r * 0.3f);
-		lineTo(cx + std::cos(a) * r * 0.9f, cy + std::sin(a) * r * 0.9f);
-		strokeColor(kInk);
-		strokeWidth(3);
-		stroke();
-		fontSize(9);
-		textAlign(ALIGN_RIGHT | ALIGN_MIDDLE);
-		fillColor(kInkDim);
-		text(k.x - 10, cy - 7, label, nullptr);
-		fillColor(kInk);
-		text(k.x - 10, cy + 8, value, nullptr);
+		for (unsigned k = 0; k < kNumPots; k ++)
+		{
+			const Rect &r = layout().pot[k];
+			const PotInfo &pi = kPots[k];
+			const float cx = r.x + r.w / 2, cy = r.y + r.h / 2, rad = r.w / 2;
+			fontSize(9);
+			textAlign(ALIGN_CENTER | ALIGN_BASELINE);
+			fillColor(kInk);
+			text(cx, r.y - 5, pi.label, nullptr);
+			// The travel's ends.
+			for (float t : { 0.0f, 1.0f })
+			{
+				const float a = float(M_PI) * (0.75f + 1.5f * t);
+				beginPath();
+				circle(cx + std::cos(a) * (rad + 5), cy + std::sin(a) * (rad + 5), 1.2f);
+				fillColor(kInkDim);
+				fill();
+			}
+			beginPath();                    // its shadow
+			circle(cx, cy + 1.5f, rad + 1);
+			fillColor(Color(0, 0, 0, 110));
+			fill();
+			const bool tune = pi.param == kParamTune;
+			const Color light = tune ? Color(126, 214, 222) : Color(226, 208, 104);
+			const Color base = tune ? Color(30, 150, 166) : Color(178, 156, 38);
+			beginPath();
+			circle(cx, cy, rad);
+			fillPaint(radialGradient(cx - rad * 0.35f, cy - rad * 0.4f, rad * 0.1f, rad * 1.25f, light, base));
+			fill();
+			strokeColor(Color(0, 0, 0, 90));
+			strokeWidth(1);
+			stroke();
+			const float t = (m_pot[k] - pi.min) / (pi.max - pi.min);
+			const float a = float(M_PI) * (0.75f + 1.5f * t);
+			beginPath();
+			moveTo(cx + std::cos(a) * rad * 0.3f, cy + std::sin(a) * rad * 0.3f);
+			lineTo(cx + std::cos(a) * rad * 0.88f, cy + std::sin(a) * rad * 0.88f);
+			strokeColor(Color(24, 24, 26));
+			strokeWidth(2.5f);
+			lineCap(ROUND);
+			stroke();
+		}
+		// M.WHEEL OSC and VCF, the unit's membrane keys: where the mod lever (and MIDI's
+		// mod wheel) goes.  Light grey keys, framed red when on (where the unit lights an LED).
+		for (int w = 0; w < 2; w ++)
+		{
+			const Rect &r = layout().wheel[w];
+			beginPath();
+			roundedRect(r.x, r.y, r.w, r.h, 2);
+			fillColor(hot(r) ? Color(222, 222, 216) : Color(196, 197, 192));
+			fill();
+			if (m_modTo[w])
+			{
+				beginPath();
+				roundedRect(r.x - 1.5f, r.y - 1.5f, r.w + 3, r.h + 3, 3);
+				strokeColor(Color(255, 70, 50));
+				strokeWidth(2);
+				stroke();
+			}
+			fontSize(6.5f);
+			textAlign(ALIGN_CENTER | ALIGN_BASELINE);
+			fillColor(Color(34, 35, 38));
+			text(r.x + r.w / 2, r.y + r.h / 2 - 1, "M.WHEEL", nullptr);
+			text(r.x + r.w / 2, r.y + r.h / 2 + 7, w ? "VCF" : "OSC", nullptr);
+		}
 	}
 
 	/// DUAL (not on the unit: a second AX-80 on the right channel), left of the
@@ -2005,12 +2161,13 @@ private:
 	std::string m_search;
 	float m_mx = -1.0f, m_my = -1.0f;           // the pointer, for the hover marks
 	float m_wheel = 0.0f;
-	float m_volumeDb = 0.0f, m_tuneCents = 0.0f;
+	float m_pot[kNumPots] = { kPots[0].def, kPots[1].def, kPots[2].def, kPots[3].def };
 	bool m_dual = false;
-	uint32_t m_knobParam = kParamVolume;        // the knob being dragged
-	Clock::time_point m_tuneClickAt {};
-	bool m_dragKnob = false;
-	float m_dragY = 0, m_dragStartDb = 0;
+	bool m_modTo[2] = { true, false };          // M.WHEEL OSC, VCF: where the mod wheel goes
+	FontId m_arial = -1;                        // for "AX80"; -1: not on this system
+	int m_potDrag = -1, m_potClicked = -1;      // the pot in the hand; the last one clicked
+	Clock::time_point m_potClickAt {};
+	float m_dragY = 0, m_dragStart = 0;
 
 	std::string m_status;
 	enum Browse { kBrowseNone, kBrowseRom, kBrowseBankLoad, kBrowseBankSave, kBrowseTapeLoad, kBrowseTapeVerify, kBrowseTapeSave };

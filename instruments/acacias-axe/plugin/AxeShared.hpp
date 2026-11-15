@@ -21,10 +21,42 @@ enum Params : uint32_t
 	kParamProgEnd = kParamProgFirst + 45,
 	kParamDual = kParamProgEnd, ///< 0/1: a second unit on the right channel (not original)
 	kParamTune,                 ///< cents, -50..+50: the unit's TUNE pot
+	kParamBend,                 ///< semitones, 0..12: the PITCH BEND pot, the bend's range
+	kParamMod,                  ///< percent: the MODULATION pot, the modulation's range
+	kParamWheelOsc,             ///< 0/1: M.WHEEL OSC, the mod wheel deepens the DCOs' LFO
+	kParamWheelVcf,             ///< 0/1: M.WHEEL VCF, the mod wheel deepens the VCF's LFO
 	kParamCount
 };
 
 constexpr unsigned kNumProgParams = 45;
+
+/// The four pots left of the faders, as on the unit's panel (OUTPUT is the host's "Volume").
+struct PotInfo
+{
+	uint32_t param;
+	const char *label;          ///< on the panel
+	const char *name;           ///< for the host
+	const char *symbol;
+	const char *unit;           ///< for the host
+	const char *shown;          ///< in the display, after the value
+	const char *format;         ///< the value in the display
+	float min, max, def;
+	float step;                 ///< one notch of the mouse wheel
+};
+constexpr unsigned kNumPots = 4;
+constexpr PotInfo kPots[kNumPots] = {
+	{ kParamTune,   "TUNE",       "Tune",       "tune",   "cent", "CENT",      "%+.1f", -50.0f, 50.0f, 0.0f, 1.0f },
+	{ kParamVolume, "OUTPUT",     "Volume",     "volume", "dB",   "DB",        "%+.1f", -40.0f, 12.0f, 0.0f, 1.0f },
+	{ kParamBend,   "PITCH BEND", "Bend range", "bend",   "st",   "SEMITONES", "%.1f",  0.0f,  12.0f, 2.0f, 1.0f },
+	{ kParamMod,    "MODULATION", "Mod range",  "mod",    "%",    "%",         "%.0f",  0.0f, 100.0f, 50.0f, 5.0f },
+};
+inline const PotInfo *potFor(uint32_t param)
+{
+	for (const PotInfo &p : kPots)
+		if (p.param == param)
+			return &p;
+	return nullptr;
+}
 
 /// One program parameter: the service manual's numbering and names (spec page 4), the
 /// highest value the firmware stores (0..99 divided by its step, table 0x4826), and the names

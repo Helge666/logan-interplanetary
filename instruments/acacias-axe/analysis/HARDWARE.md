@@ -103,7 +103,16 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
     0x28 VV:09 = 0x04, 0x29 VV:09 = 0x11, 0x2A VV:09 = 0x02, 0x2F VV:09 = 0x41; 0x22, 0x23,
     0x24, 0x2D toggle bits of VV:0A; 0x26/0x27 change VV:01. Not yet matched to the panel's
     names (owner's photo: MIDI, KEY TRANS, M.WHEEL OSC/VCF, TAPE, WRITE, CHORD MEMORY, HOLD,
-    A, B, PRESET, EDIT, DOWN/UP).
+    A, B, PRESET, EDIT, DOWN/UP), except: 0x22 is M.WHEEL OSC (0x448D: XRI VV:0A bit 7,
+    clears VV:3F, VV:2F, VV:4C), 0x24 M.WHEEL VCF (0x44CC: bit 6, clears VV:4D); both are
+    ignored in tape mode (VV:09 bit 4) and off after power-on. The table at 0x40FB holds one
+    handler per code 0x20-0x2F (index = code - 0x20).
+  - IC2's A/D, two groups scanned in turn: AN0 bend up (VV:39), AN1 bend down (VV:3B), AN2
+    PITCH BEND, the range (VV:3D; / 0x15 gives VV:52, 0-12 semitones), AN3 the mod lever, read
+    inverted (VV:3F); AN5 MODULATION, the depth (VV:43), AN6 PARA (VV:45), AN7 TUNE (VV:47).
+    0x4789: min(255, VV:3F + VV:2F) * VV:43 / 256 goes to VV:4C (added to the DCOs' LFO depth at
+    0x5050) if VV:0A bit 7 is set, to VV:4D (the VCF's, 0x50A0) if bit 6 is. VV:2F is MIDI's
+    mod wheel, CC1 * 2 (0x4A18).
   - In edit mode a number key selects parameter VV:02 = table 0xC509[key] (0x4167). The
     table is the identity except where LFO SELECT (24) and EG SELECT (30) remap it: keys
     20-23 edit LFO OSC-1 (20-23), OSC-2 (33-36) or VCF (37-40); keys 25-29 edit EG-1 (25-29)

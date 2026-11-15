@@ -55,8 +55,13 @@ The faders have no caps: as on the unit, a red line under a fader marks the para
 touched (the first one at the start). A fader being moved takes over the display: its value,
 number and name, until 5 s after it is let go.
 
-TUNE (the knob left of the display, ±50 cent) is the unit's own pot, the A/D input AN7: the
-firmware reads it and moves every divisor. DUAL (in the bar at the bottom; the host's
+The pots left of the faders are the unit's own A/D inputs (IC2): TUNE (±50 cent) is AN7, the
+firmware reads it and moves every divisor; PITCH BEND is AN2 (the bend range, 0-12
+semitones), MODULATION AN5 (the mod wheel's depth). The mod lever AN3 stays at rest (0xFF);
+MIDI's mod wheel (CC1) adds to it in the firmware. M.WHEEL OSC and VCF are the unit's two
+membrane keys (8279 codes 0x22/0x24, VV:0A bits 7/6); the plugin sets the bits directly
+(host parameters "Mod wheel to OSC/VCF"), so that edit or tape mode cannot swallow a key.
+OUTPUT is the plugin's volume (host parameter "Volume"). DUAL (in the bar at the bottom; the host's
 parameter "Dual") runs a second unit, firmware and voices, on the right channel. It gets
 everything the first one gets (MIDI, programs, edits, writes, banks). It differs by its
 power-on moment, its master crystal, its parts (`Tuning::unitSeed` in `voice/`) and its
