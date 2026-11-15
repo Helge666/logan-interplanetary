@@ -17,9 +17,11 @@ the cassette interface.
 
 You need your own ROM images. **This repository contains no Akai data and never will.**
 
+**[Download Acacia's Axe](https://github.com/Helge666/logan-interplanetary/releases/tag/acacias-axe-v0.1.0)**
+(Windows and Linux zips), or build it from source ([DEVELOPING.md](DEVELOPING.md)).
+
 **Status: 0.1.0, early.** It plays and the factory programs sound right to an ear that knew
-the unit, but some analog values are still estimates. There is no ready-made download yet;
-for now it is built from source ([DEVELOPING.md](DEVELOPING.md)).
+the unit, but some analog values are still estimates.
 
 ## What it does
 
@@ -41,9 +43,11 @@ standalone on Linux. No macOS build.
 
 ## Installing (Windows)
 
-1. Copy `AcaciasAxe.vst3` to `C:\Program Files\Common Files\VST3\`, or `AcaciasAxe.clap` to
+1. On the release page, under *Assets*, download `AcaciasAxe-Windows.zip` and unpack it.
+   Its `INSTALL.txt` also covers the standalone program and Linux.
+2. Copy `AcaciasAxe.vst3` to `C:\Program Files\Common Files\VST3\`, or `AcaciasAxe.clap` to
    `C:\Program Files\Common Files\CLAP\`.
-2. Load Acacia's Axe in your DAW (or start `AcaciasAxe.exe`). The first time, it asks for
+3. Load Acacia's Axe in your DAW (or start `AcaciasAxe.exe`). The first time, it asks for
    the ROM images: click **CHOOSE FILE** and pick MAME's `ax80.zip` (or the loose images).
    They are copied to `C:\ProgramData\LOGAN Interplanetary\Acacias Axe\roms\`, and the unit
    starts. The status line under the panel says which ROMs it found.
