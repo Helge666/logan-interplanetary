@@ -11,7 +11,7 @@
 NAME = AcaciasAxe
 
 FILES_DSP = AxePlugin.cpp MidiInput.cpp
-FILES_UI  = AxeUI.cpp
+FILES_UI  = AxeUI.cpp DialogWatch.cpp
 
 DPF_PATH       ?= ../../../third_party/dpf
 DPF_BUILD_DIR  ?= $(CURDIR)/build/$(NAME)

@@ -42,7 +42,9 @@ program renames it; the search field finds names and numbers in all 96. On the r
 can be done: write the sound to a slot, rename it, open and save bank files, make banks A
 and B the default for new instances, and the tape. WRITE (in the header, or "Write to slot")
 shows banks A and B: the slot clicked gets the sound heard, as the unit's WRITE and a number
-key. Esc steps back (search, writing, browser). What the firmware sees is unchanged: it gets
+key. Esc steps back (search, writing, browser). The cursor keys up and down step through
+the programs as the arrows beside the display do; in the browser through the programs it
+lists. What the firmware sees is unchanged: it gets
 the same keys as before.
 
 The faders have no caps: as on the unit, a red line under a fader marks the parameter last
@@ -63,7 +65,8 @@ Load (a recording of an AX-80 tape: any rate, 8-32 bit or float, mono or stereo)
 59.5 s, 44.1 kHz mono). The routines run on a second unit (the core alone, set up with the
 playing unit's battery RAM) as fast as the computer allows, about 20 times real time; the
 playing unit plays on, edits included. A load or verify first shows "REWINDING TAPE, please
-wait" (a dot more each second) until the tape's leader (about 10 s of tape) is past; then
+wait" (a dot more each second), from the moment the file dialog closes (on Windows the
+dialog answers only seconds later in a folder of WAV files), until the tape's leader (about 10 s of tape) is past; then
 the display shows the second unit's LEDs and the progress. A loaded tape's programs then go to the playing unit as a bank
 file's do. A load always takes the first file on the tape. A failed or stopped load leaves
 banks A and B as they were. A tape has no names, so a load clears them.

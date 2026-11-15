@@ -10,6 +10,7 @@
 #include "DistrhoUI.hpp"
 #include "DistrhoStandaloneUtils.hpp"
 #include "AxeShared.hpp"
+#include "DialogWatch.hpp"
 #include "../../../shared/plugin/Folders.hpp"
 #include "../../../shared/plugin/PanelSize.hpp"
 #include "../../../shared/plugin/StandaloneBar.hpp"
@@ -233,7 +234,14 @@ protected:
 		const Browse asked = m_browsing;
 		m_browsing = kBrowseNone;
 		if (asked == kBrowseNone || filename == nullptr || filename[0] == '\0')
+		{
+			if (m_tapeAsked)
+			{
+				m_tapeAsked = false;            // the dialog was cancelled after all
+				repaint();
+			}
 			return;
+		}
 		if (asked == kBrowseTapeLoad || asked == kBrowseTapeVerify || asked == kBrowseTapeSave)
 		{
 			std::string path = filename;
@@ -245,9 +253,10 @@ protected:
 					path += ".wav";
 			}
 			sendTape(asked == kBrowseTapeLoad ? "load" : asked == kBrowseTapeVerify ? "verify" : "save", path);
-			if (asked != kBrowseTapeSave)
+			if (asked != kBrowseTapeSave && !m_tapeAsked)
 			{
-				// "Rewinding" at once, until the DSP's job shows (or says why not).
+				// "Rewinding" at once (unless the closed window started it already), until
+				// the DSP's job shows (or says why not).
 				m_tapeAsked = true;
 				m_tapeAskedAt = Clock::now();
 				repaint();
@@ -317,8 +326,7 @@ protected:
 			}
 			if (kProgDown.contains(x, y) || kProgUp.contains(x, y))
 			{
-				const int n = (int(m_panel.program) + (kProgUp.contains(x, y) ? 1 : -1) + int(kNumPrograms)) % int(kNumPrograms);
-				sendProgram(unsigned(n));
+				stepProgram(kProgUp.contains(x, y) ? 1 : -1);
 				return true;
 			}
 			if (kProgDisplay.contains(x, y) || kBrowse.contains(x, y))
@@ -492,6 +500,15 @@ protected:
 		}
 		if (ev.press && ev.key == kKeyEscape && m_bar.escape())
 			return true;
+		if ((ev.key == kKeyUp || ev.key == kKeyDown) && !(ev.mod & (kModifierControl | kModifierAlt | kModifierSuper))
+			&& (m_panel.flags & 1) && !romSetup())
+		{
+			// Up and down step through the programs, as the arrows beside the display do (in
+			// the browser: through the programs it lists).  Not while a slot is being chosen.
+			if (ev.press && !(m_browser && m_writeMode))
+				stepProgram(ev.key == kKeyDown ? 1 : -1);
+			return true;
+		}
 		if (m_browser)
 		{
 			// Esc steps back: the search, then writing, then the browser.  Other keys are the
@@ -590,6 +607,20 @@ protected:
 			m_romChecking = false;
 			repaint();
 		}
+		// Windows' file dialog returns seconds after its window closed (in a folder of WAV
+		// files): "rewinding" as soon as the window is gone, before the file name arrives.
+		if (m_browsing == kBrowseTapeLoad || m_browsing == kBrowseTapeVerify)
+		{
+			const int open = dialogWindowOpen(m_dialogTitle.c_str());
+			if (open == 1)
+				m_dialogSeen = true;
+			else if (open == 0 && m_dialogSeen && !m_tapeAsked)
+			{
+				m_tapeAsked = true;
+				m_tapeAskedAt = Clock::now();
+				repaint();
+			}
+		}
 		// "Rewinding tape, please wait": one more dot each second.
 		const bool rewinding = tapeRewinding();
 		if (rewinding && !m_rewindShown)
@@ -673,6 +704,38 @@ private:
 		return name.empty() ? std::string(num) : std::string(num) + "  " + name;
 	}
 
+	/// The next or previous program: in the browser the next one it lists, else by number.
+	/// Steps quicker than the firmware answers go on from the last one asked for.
+	void stepProgram(int dir)
+	{
+		const auto now = Clock::now();
+		const unsigned from = now - m_stepAt < std::chrono::milliseconds(400) ? m_stepTo : m_panel.program;
+		unsigned to = unsigned((int(from) + dir + int(kNumPrograms)) % int(kNumPrograms));
+		if (m_browser)
+		{
+			const std::vector<unsigned> items = browserItems();
+			const auto at = std::find(items.begin(), items.end(), from);
+			if (at != items.end())
+				to = items[size_t((int(at - items.begin()) + dir + int(items.size())) % int(items.size()))];
+			else if (!items.empty())
+				to = dir > 0 ? items.front() : items.back();
+			// The list follows: the program stays in the two columns shown.
+			const auto pos = std::find(items.begin(), items.end(), to);
+			if (pos != items.end())
+			{
+				const int col = int(pos - items.begin()) / kBrRows;
+				if (col < m_scrollCol)
+					m_scrollCol = col;
+				else if (col >= m_scrollCol + kBrCols)
+					m_scrollCol = col - kBrCols + 1;
+			}
+		}
+		m_stepTo = to;
+		m_stepAt = now;
+		sendProgram(to);
+		repaint();
+	}
+
 	/// Starts typing a user program's name, in the display or in the browser's list.
 	void startNaming(unsigned program, bool inList)
 	{
@@ -736,6 +799,8 @@ private:
 		           : kind == kBrowseTapeVerify ? "Verify a tape against banks A and B (.wav)"
 		           : "Load banks A and B from a tape (.wav)";
 		opts.startDir = dir.empty() ? nullptr : dir.c_str();
+		m_dialogTitle = opts.title;
+		m_dialogSeen = false;
 		m_browsing = Browse(kind);
 		if (!openFileBrowser(opts))
 			m_browsing = kBrowseNone;
@@ -1854,6 +1919,10 @@ private:
 	bool m_tapeAsked = false, m_rewindShown = false;
 	Clock::time_point m_tapeAskedAt {}, m_rewindSince {};
 	int m_rewindDotsShown = 0;
+	std::string m_dialogTitle;                  // the tape dialog's, watched (DialogWatch)
+	bool m_dialogSeen = false;
+	unsigned m_stepTo = 0;                      // the program last stepped to, and when
+	Clock::time_point m_stepAt {};
 	// The program browser.
 	bool m_browser = false, m_writeMode = false, m_searching = false;
 	int m_src = kSrcBankA, m_type = -1, m_scrollCol = 0;

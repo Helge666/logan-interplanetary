@@ -85,6 +85,10 @@ Each phase ends with a check that can fail.
      a load seemed to hang for 2-3 s). The five Jexus tapes load to five different banks
      (offline and in the plugin, byte for byte the same); from one tape to the next only
      9-20 of the 64 programs change, so many slots sound the same.
+   - The 2-3 s were before the plugin heard of the file: Windows' GetOpenFileNameW (DPF, on
+     its own thread) returns late. The UI now watches the dialog's window (DialogWatch.cpp)
+     and shows REWINDING at once. A fix in DPF (COM set up on the dialog thread?) is for
+     the owner to decide. Cursor up/down step programs (owner, 15.11.2026).
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.
