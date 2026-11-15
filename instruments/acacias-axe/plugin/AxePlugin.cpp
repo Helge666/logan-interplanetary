@@ -962,8 +962,20 @@ protected:
 			// DPF's CLAP wrapper hands every message over as 3 bytes; the firmware would take
 			// the third byte of a program change or channel pressure as one more, by running
 			// status (a program change to n, then to 0).
+			uint8_t msg[3];
 			if (data[0] >= 0x80)
+			{
 				size = std::min<uint32_t>(size, (data[0] & 0xF0) == 0xC0 || (data[0] & 0xF0) == 0xD0 ? 2 : 3);
+				// A data byte of 0x80 or more would be a status byte to the firmware.  DPF's
+				// VST3 wrapper makes one of a pitch bend at its very top (normalized 1.0 gives
+				// 16384: 00 80); that is the top, 7F 7F.
+				std::memcpy(msg, data, size);
+				if ((msg[0] & 0xF0) == 0xE0 && size == 3 && msg[2] > 0x7F)
+					msg[1] = msg[2] = 0x7F;
+				for (uint32_t b = 1; b < size; b ++)
+					msg[b] &= 0x7F;
+				data = msg;
+			}
 			const double t = t0 + double(frame) / m_hostRate;
 			for (uint32_t b = 0; b < size; b ++)
 				m->core.midi_in(t, data[b]);
