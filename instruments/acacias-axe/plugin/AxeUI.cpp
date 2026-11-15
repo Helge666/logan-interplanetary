@@ -1108,7 +1108,7 @@ private:
 			fillColor(kLed);
 			text(kProgName.x, kProgName.y + kProgName.h / 2 - 7, "REWINDING TAPE", nullptr);
 			fontSize(11);
-			fillColor(kInkDim);
+			fillColor(kLed);
 			const std::string wait = "please wait" + std::string(size_t(std::min(m_rewindDotsShown, 20)), '.');
 			text(kProgName.x, kProgName.y + kProgName.h / 2 + 9, wait.c_str(), nullptr);
 			drawHeaderButtons();
