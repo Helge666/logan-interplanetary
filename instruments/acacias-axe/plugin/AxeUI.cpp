@@ -148,6 +148,8 @@ constexpr int kNumFactoryTypes = int(sizeof(kFactoryTypes) / sizeof(kFactoryType
 enum Icon { kIconNone, kIconWrite, kIconBrowse, kIconRename, kIconOpen, kIconSave, kIconPin,
             kIconTape, kIconVerify, kIconStop, kIconSearch, kIconClose };
 const Rect kKnob        { 1150.0f, 12.0f, 50.0f, 50.0f };
+const Rect kTuneKnob    { 372.0f, 12.0f, 50.0f, 50.0f };   // the unit's TUNE pot
+constexpr float kTuneCents = 50.0f;            // its range: what the firmware makes of the A/D
 
 // The bar: MIDI IN and BUFFER (the standalone) at the right, the status line takes the rest.
 constexpr float kBarBtnH = 18.0f, kBarBtnY = kBarY + (kBarH - kBarBtnH) / 2;
@@ -182,6 +184,10 @@ protected:
 	{
 		if (index == kParamVolume)
 			m_volumeDb = value;
+		else if (index == kParamDual)
+			m_dual = value > 0.5f;
+		else if (index == kParamTune)
+			m_tuneCents = value;
 		else if (index >= kParamProgFirst && index < kParamProgEnd)
 		{
 			const unsigned p = index - kParamProgFirst;
@@ -311,6 +317,15 @@ protected:
 				endNaming(true);                // a click elsewhere keeps the name
 			if (m_bar.press(x, y))
 				return true;
+			if (dualRect().contains(x, y))
+			{
+				m_dual = !m_dual;
+				editParameter(kParamDual, true);
+				setParameterValue(kParamDual, m_dual ? 1.0f : 0.0f);
+				editParameter(kParamDual, false);
+				repaint();
+				return true;
+			}
 			if (!m_browser && kProgName.contains(x, y) && (m_panel.flags & 1) && m_panel.program >= kFirstUserProgram
 				&& m_panel.program < kNumPrograms)
 			{
@@ -346,12 +361,22 @@ protected:
 				repaint();
 				return true;
 			}
-			if (kKnob.contains(x, y))
+			if (kKnob.contains(x, y) || kTuneKnob.contains(x, y))
 			{
+				m_knobParam = kKnob.contains(x, y) ? kParamVolume : kParamTune;
+				const auto now = Clock::now();
+				if (m_knobParam == kParamTune && now - m_tuneClickAt < std::chrono::milliseconds(350))
+				{
+					setKnob(kParamTune, 0.0f, true);    // a double click: back to 0
+					m_tuneClickAt = {};
+					return true;
+				}
+				if (m_knobParam == kParamTune)
+					m_tuneClickAt = now;
 				m_dragKnob = true;
 				m_dragY = y;
-				m_dragStartDb = m_volumeDb;
-				editParameter(kParamVolume, true);
+				m_dragStartDb = knobValue(m_knobParam);
+				editParameter(m_knobParam, true);
 				return true;
 			}
 			if (m_browser)
@@ -379,20 +404,40 @@ protected:
 		if (m_dragKnob)
 		{
 			m_dragKnob = false;
-			editParameter(kParamVolume, false);
+			editParameter(m_knobParam, false);
 			return true;
 		}
 		return false;
+	}
+
+	// ---- the knobs: VOLUME (dB) and TUNE (cents) ----------------------------------------
+
+	float knobValue(uint32_t param) const { return param == kParamTune ? m_tuneCents : m_volumeDb; }
+
+	/// `alone`: one change (a scroll, a double click), not part of a drag.
+	void setKnob(uint32_t param, float v, bool alone)
+	{
+		if (param == kParamTune)
+			v = m_tuneCents = std::fmax(-kTuneCents, std::fmin(kTuneCents, v));
+		else
+			v = m_volumeDb = std::fmax(-40.0f, std::fmin(12.0f, v));
+		if (alone)
+			editParameter(param, true);
+		setParameterValue(param, v);
+		if (alone)
+			editParameter(param, false);
+		repaint();
 	}
 
 	bool onMotion(const MotionEvent &ev) override
 	{
 		const float s = m_size.mouseScale();
 		const float x = float(ev.pos.getX()) / s, y = float(ev.pos.getY()) / s;
-		const bool wasHot = kWrite.contains(m_mx, m_my) || kBrowse.contains(m_mx, m_my);
+		const Rect dual = dualRect();
+		const bool wasHot = kWrite.contains(m_mx, m_my) || kBrowse.contains(m_mx, m_my) || dual.contains(m_mx, m_my);
 		m_mx = x;
 		m_my = y;
-		if (wasHot != (kWrite.contains(x, y) || kBrowse.contains(x, y)))
+		if (wasHot != (kWrite.contains(x, y) || kBrowse.contains(x, y) || dual.contains(x, y)))
 			repaint();                              // the header buttons' hover marks
 		if (m_bar.motion(x, y))
 			return true;
@@ -403,10 +448,8 @@ protected:
 		}
 		if (m_dragKnob)
 		{
-			const float db = std::fmax(-40.0f, std::fmin(12.0f, m_dragStartDb + (m_dragY - y) * 0.3f));
-			m_volumeDb = db;
-			setParameterValue(kParamVolume, db);
-			repaint();
+			// Volume 0.3 dB, tune 0.2 cent per pixel.
+			setKnob(m_knobParam, m_dragStartDb + (m_dragY - y) * (m_knobParam == kParamTune ? 0.2f : 0.3f), false);
 			return true;
 		}
 		if (m_browser)
@@ -428,14 +471,10 @@ protected:
 		const float s = m_size.mouseScale();
 		const float x = float(ev.pos.getX()) / s, y = float(ev.pos.getY()) / s;
 		const float dy = float(ev.delta.getY());
-		if (kKnob.contains(x, y))
+		if (kKnob.contains(x, y) || kTuneKnob.contains(x, y))
 		{
-			const float db = std::fmax(-40.0f, std::fmin(12.0f, m_volumeDb + dy));
-			m_volumeDb = db;
-			editParameter(kParamVolume, true);
-			setParameterValue(kParamVolume, db);
-			editParameter(kParamVolume, false);
-			repaint();
+			const uint32_t param = kKnob.contains(x, y) ? kParamVolume : kParamTune;
+			setKnob(param, knobValue(param) + dy, true);
 			return true;
 		}
 		if (kProgDisplay.contains(x, y))
@@ -853,8 +892,10 @@ private:
 		else if (m_browser)
 			drawBrowser();
 		else
+		{
 			for (int sct = 0; sct < kNumSections; sct ++)
 				drawSection(sct);
+		}
 		drawBar();
 		m_bar.drawList();
 	}
@@ -1200,7 +1241,17 @@ private:
 
 	void drawKnob()
 	{
-		const float cx = kKnob.x + kKnob.w / 2, cy = kKnob.y + kKnob.h / 2, r = kKnob.w / 2;
+		char buf[32];
+		std::snprintf(buf, sizeof(buf), "%+.1f dB", double(m_volumeDb));
+		knob(kKnob, (m_volumeDb + 40.0f) / 52.0f, "VOLUME", buf);
+		std::snprintf(buf, sizeof(buf), "%+.1f cent", double(m_tuneCents));
+		knob(kTuneKnob, (m_tuneCents + kTuneCents) / (2 * kTuneCents), "TUNE", buf);
+	}
+
+	/// A knob, `t` 0..1 over its travel; its name and value at its left.
+	void knob(const Rect &k, float t, const char *label, const char *value)
+	{
+		const float cx = k.x + k.w / 2, cy = k.y + k.h / 2, r = k.w / 2;
 		beginPath();
 		circle(cx, cy, r);
 		fillColor(Color(44, 45, 50));
@@ -1208,7 +1259,6 @@ private:
 		strokeColor(Color(96, 98, 104));
 		strokeWidth(2);
 		stroke();
-		const float t = (m_volumeDb + 40.0f) / 52.0f;
 		const float a = float(M_PI) * (0.75f + 1.5f * t);
 		beginPath();
 		moveTo(cx + std::cos(a) * r * 0.3f, cy + std::sin(a) * r * 0.3f);
@@ -1219,11 +1269,36 @@ private:
 		fontSize(9);
 		textAlign(ALIGN_RIGHT | ALIGN_MIDDLE);
 		fillColor(kInkDim);
-		text(kKnob.x - 10, cy - 7, "VOLUME", nullptr);
-		char buf[32];
-		std::snprintf(buf, sizeof(buf), "%+.1f dB", double(m_volumeDb));
+		text(k.x - 10, cy - 7, label, nullptr);
 		fillColor(kInk);
-		text(kKnob.x - 10, cy + 8, buf, nullptr);
+		text(k.x - 10, cy + 8, value, nullptr);
+	}
+
+	/// DUAL (not on the unit: a second AX-80 on the right channel), left of the
+	/// standalone's fields.
+	Rect dualRect() const
+	{
+		return { m_bar.leftEdge(kW - 16.0f) - 12.0f - 64.0f, kBarBtnY, 64.0f, kBarBtnH };
+	}
+
+	void drawDual()
+	{
+		const Rect r = dualRect();
+		beginPath();
+		roundedRect(r.x, r.y, r.w, r.h, 3);
+		fillColor(hot(r) ? Color(40, 42, 47) : Color(28, 29, 32));
+		fill();
+		strokeColor(m_dual ? kBrAccent : Color(60, 62, 68));
+		strokeWidth(1);
+		stroke();
+		beginPath();
+		circle(r.x + 11, r.y + r.h / 2, 3.5f);
+		fillColor(m_dual ? Color(255, 80, 60) : Color(60, 24, 20));
+		fill();
+		fontSize(10);
+		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
+		fillColor(m_dual ? kInk : kInkDim);
+		text(r.x + 21, r.y + r.h / 2 + 1, "DUAL", nullptr);
 	}
 
 	void drawBar()
@@ -1237,7 +1312,8 @@ private:
 		fillColor(Color(52, 52, 56));
 		fill();
 		m_bar.drawFields();
-		const float w = m_bar.leftEdge(kW - 16) - 16 - 16;
+		drawDual();
+		const float w = dualRect().x - 16 - 16;
 		fontSize(11);
 		textAlign(ALIGN_LEFT | ALIGN_MIDDLE);
 		fillColor(m_panel.flags & 1 ? Color(140, 140, 140) : Color(240, 170, 60));
@@ -1929,7 +2005,10 @@ private:
 	std::string m_search;
 	float m_mx = -1.0f, m_my = -1.0f;           // the pointer, for the hover marks
 	float m_wheel = 0.0f;
-	float m_volumeDb = 0.0f;
+	float m_volumeDb = 0.0f, m_tuneCents = 0.0f;
+	bool m_dual = false;
+	uint32_t m_knobParam = kParamVolume;        // the knob being dragged
+	Clock::time_point m_tuneClickAt {};
 	bool m_dragKnob = false;
 	float m_dragY = 0, m_dragStartDb = 0;
 

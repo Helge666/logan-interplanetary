@@ -64,9 +64,21 @@ Each phase ends with a check that can fail.
      (owner, 15.11.2026: they stay).
    - CPU: about 22-23 % of one Ryzen 7 5700X core, almost the same with 8 notes held or
      none (all 8 voices are always computed).
-   - Stereo: the voice model is deterministic, so a second instance panned hard is louder
-     mono. A "second unit" would need its own differences (LFO phase, counter phase at note
-     on, crystal, tolerances, noise): about twice the CPU, to be judged by ear.
+   - DUAL (15.11.2026, owner: "generell sehr gut"; summed to mono some sounds turn a
+     little hollow, as expected): a second unit (firmware and voices) on the right channel.
+     It differs by its power-on moment (0-2 s earlier: LFOs, envelope ticks, the 15 ms CV
+     refresh and so the counter phases at note on fall elsewhere), its master crystal
+     (+-15..60 ppm), its parts (Tuning::unitSeed: noise, sub flip-flops at power-on,
+     ramp slopes, slice level, CEM3372 cutoff and gain; the spreads are guesses) and its
+     TUNE: the first unit -3 cent, the second +3 (owner). New values each time it is
+     switched on. Same MIDI, programs, edits, writes, banks; switched on while playing it
+     takes the first unit's banks, program, edits and held keys, and the right channel fades
+     over in 0.1 s. Twice the CPU (headless: 5.4 s against 10.1 s for 20 s).  Not yet: the
+     CPU's own crystal (12 MHz) is the same in both.
+   - TUNE (15.11.2026): a knob, the unit's pot on IC2 AN7. The firmware reads it all the
+     time: 0x00 -50.0 cent, 0x80 -0.1, 0xFF +49.2 (C4, rev. K). Its 0 is now in tune; before,
+     the A/D sat at 0x70 (the 2.2 V the schematic gives), 6 cent flat: sessions saved before
+     sound 6 cent higher now.
    - Tape (14.11.2026): TAPE loads, verifies and saves banks A and B as WAV through the
      unit's own routines (analysis/HARDWARE.md "Tape"). Checked: the Jexus tape loads; a
      save loads and verifies again (revisions I, K, L); headless in the plugin. The jobs
@@ -92,8 +104,8 @@ Each phase ends with a check that can fail.
    - Fixed: under CLAP, DPF hands every MIDI message over as 3 bytes; a program change's
      third byte reached the firmware as a second program change (to 0). The plugin now cuts
      each message to its length.
-   - Left: the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels and TUNE
-     as controls; telling the host about value changes the firmware makes.
+   - Left: the function keys (MIDI channel, KEY TRANS, CHORD MEMORY, HOLD); wheels as
+     controls; telling the host about value changes the firmware makes.
    - The panel's look stays as it is (owner, 14.11.2026: it stands on its own); details may
      follow.
    - Panel (owner, 14.11.2026): not a 1:1 copy. The AX-80 shows each parameter as a bar

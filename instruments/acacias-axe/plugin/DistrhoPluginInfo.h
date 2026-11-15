@@ -17,7 +17,7 @@
 #define DISTRHO_PLUGIN_IS_SYNTH         1
 #define DISTRHO_PLUGIN_IS_RT_SAFE       1
 #define DISTRHO_PLUGIN_NUM_INPUTS       0
-#define DISTRHO_PLUGIN_NUM_OUTPUTS      2     // the unit is mono: the same signal on both
+#define DISTRHO_PLUGIN_NUM_OUTPUTS      2     // the unit is mono: the same signal on both; DUAL: a second unit right
 #define DISTRHO_PLUGIN_WANT_MIDI_INPUT  1
 #define DISTRHO_PLUGIN_WANT_MIDI_OUTPUT 0
 

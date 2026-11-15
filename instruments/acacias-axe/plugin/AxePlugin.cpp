@@ -32,6 +32,7 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <string>
 #include <thread>
 #include <vector>
@@ -163,6 +164,17 @@ constexpr uint16_t kTapeFrom  = 0xB800;    ///< what goes to tape: the banks, on
 constexpr size_t   kTapeBytes = 0xC342 - kTapeFrom;   ///< and the checksum (0xB800..0xC341)
 constexpr uint8_t  kKeyEdit = 0x2E;        ///< the EDIT key's 8279 code
 constexpr int      kAnPara = 6;            ///< IC2 AN6: the PARA pot
+constexpr int      kAnTune = 7;            ///< IC2 AN7: the TUNE pot
+
+/// The TUNE pot's A/D reading for `cents`.  Measured on the firmware (rev. K, DCO1's
+/// divisor for C4): 0x00 gives -50.0 cent, 0x80 -0.1, 0xFF +49.2, in steps of 0.4 to 0.9
+/// cent (it takes them in pairs).
+inline uint8_t tuneReading(float cents)
+{
+	return uint8_t(std::clamp(std::lround(128.0f + cents * (255.0f / 99.2f)), 0L, 255L));
+}
+/// DUAL: the first unit this much flat, the second this much sharp (owner, 15.11.2026).
+constexpr float kDualDetuneCents = 3.0f;
 
 /// Where program n is stored (0x4AE5): the EPROM, or the battery RAM.
 inline uint16_t programAddress(unsigned n) { return uint16_t((n < 0x20 ? 0x5A60 : 0xB260) + 45 * n); }
@@ -305,7 +317,11 @@ public:
 	}
 	uint64_t dirty() const { return m_dirty.load(); }
 	uint8_t wanted(unsigned p) const { return m_want[p].load(); }
-	void forget() { m_dirty.store(0); m_job = -1; }
+	void forget() { m_dirty.store(0); restart(); }
+	/// A job half done is dropped, the values wanted stay (a new machine, its own clock).
+	void restart() { m_job = -1; m_stage = 0; m_next = 0.0; m_keyAt = -1.0; }
+	/// Nothing until the machine's time `t` (a program change on its way).
+	void holdOff(double t) { m_next = t; }
 
 	/// One step, before the machine runs the next slice.
 	void tick(Machine &m)
@@ -315,16 +331,19 @@ public:
 		{
 			if (now < m_next)
 				return;
-			const uint64_t d = m_dirty.load();
-			if (d == 0)
-				return;
 			unsigned p = 0;
-			while (!(d >> p & 1)) p ++;
-			const uint8_t v = m_want[p].load();
-			if (m.peek(uint16_t(kEditBuffer + p)) == v)
+			uint8_t v = 0;
+			for (int same = 0; ; same ++)   // values the machine has already: done at once
 			{
+				const uint64_t d = m_dirty.load();
+				if (d == 0 || same >= 64)
+					return;
+				p = 0;
+				while (!(d >> p & 1)) p ++;
+				v = m_want[p].load();
+				if (m.peek(uint16_t(kEditBuffer + p)) != v)
+					break;
 				finish(p, v);
-				return;
 			}
 			m_job = int(p);
 			m_value = v;
@@ -403,6 +422,57 @@ private:
 	double m_at = 0.0, m_keyAt = -1.0, m_next = 0.0;
 };
 
+/// The keys held, the sustain pedal and the wheels, per MIDI channel: what a second unit
+/// switched on in the middle of playing is told first (DUAL).
+struct HeldNotes
+{
+	uint8_t velocity[16][128] = {};
+	uint8_t sustain[16] = {}, modWheel[16] = {};
+	uint16_t bend[16];
+
+	HeldNotes() { for (uint16_t &b : bend) b = 0x2000; }
+
+	void see(const uint8_t *d, uint32_t n)
+	{
+		if (n < 2 || d[0] < 0x80)
+			return;
+		const unsigned ch = d[0] & 15, k = d[1] & 127;
+		const uint8_t v = n > 2 ? uint8_t(d[2] & 127) : 0;
+		switch (d[0] & 0xF0)
+		{
+		case 0x80: velocity[ch][k] = 0; break;
+		case 0x90: velocity[ch][k] = v; break;
+		case 0xB0:
+			if (k == 64) sustain[ch] = v;
+			else if (k == 1) modWheel[ch] = v;
+			else if (k == 123 || k == 120) std::memset(velocity[ch], 0, sizeof(velocity[ch]));
+			break;
+		case 0xE0: bend[ch] = uint16_t(k | v << 7); break;
+		default: break;
+		}
+	}
+
+	/// Every message that recreates it, to `send(bytes, count)`.
+	template <class F> void replay(F send) const
+	{
+		for (unsigned ch = 0; ch < 16; ch ++)
+		{
+			const uint8_t b[3] = { uint8_t(0xE0 | ch), uint8_t(bend[ch] & 127), uint8_t(bend[ch] >> 7) };
+			if (bend[ch] != 0x2000) send(b, 3);
+			const uint8_t w[3] = { uint8_t(0xB0 | ch), 1, modWheel[ch] };
+			if (modWheel[ch] != 0) send(w, 3);
+			const uint8_t s[3] = { uint8_t(0xB0 | ch), 64, sustain[ch] };
+			if (sustain[ch] != 0) send(s, 3);
+			for (unsigned k = 0; k < 128; k ++)
+				if (velocity[ch][k] != 0)
+				{
+					const uint8_t on[3] = { uint8_t(0x90 | ch), uint8_t(k), velocity[ch][k] };
+					send(on, 3);
+				}
+		}
+	}
+};
+
 } // anonymous namespace
 
 
@@ -461,6 +531,28 @@ protected:
 			p.ranges.max = 12.0f;
 			return;
 		}
+		if (index == kParamTune)
+		{
+			p.hints = kParameterIsAutomatable;
+			p.name = "Tune";
+			p.symbol = "tune";
+			p.unit = "cent";
+			p.ranges.def = 0.0f;
+			p.ranges.min = -50.0f;
+			p.ranges.max = 50.0f;
+			return;
+		}
+		if (index == kParamDual)
+		{
+			// Not on the unit: a second AX-80 of its own on the right channel.
+			p.hints = kParameterIsAutomatable | kParameterIsBoolean | kParameterIsInteger;
+			p.name = "Dual";
+			p.symbol = "dual";
+			p.ranges.def = 0.0f;
+			p.ranges.min = 0.0f;
+			p.ranges.max = 1.0f;
+			return;
+		}
 		const ProgParam &pp = kProg[index - kParamProgFirst];
 		p.hints = kParameterIsAutomatable | kParameterIsInteger;
 		p.name = pp.name;
@@ -488,6 +580,10 @@ protected:
 	{
 		if (index == kParamVolume)
 			return m_volumeDb;
+		if (index == kParamDual)
+			return m_dual.load() ? 1.0f : 0.0f;
+		if (index == kParamTune)
+			return m_tuneCents.load();
 		if (index >= kParamProgFirst && index < kParamProgEnd)
 			return float(m_shown[index - kParamProgFirst].load());
 		return 0.0f;
@@ -501,6 +597,24 @@ protected:
 			m_gainTarget = std::pow(10.0f, value / 20.0f);
 			return;
 		}
+		if (index == kParamTune)
+		{
+			m_tuneCents.store(std::clamp(value, -50.0f, 50.0f));
+			return;
+		}
+		if (index == kParamDual)
+		{
+			const bool on = value > 0.5f;
+			if (m_dual.exchange(on) != on)
+			{
+				{
+					std::lock_guard<std::mutex> lock(m_workLock);
+					m_dualChanged = true;
+				}
+				m_workCv.notify_all();
+			}
+			return;
+		}
 		if (index < kParamProgFirst || index >= kParamProgEnd)
 			return;
 		// While the machine boots, the session's edit buffer is the truth (a host that hands
@@ -512,6 +626,7 @@ protected:
 		if (v == m_shown[p].load() && !(m_editor.dirty() >> p & 1))
 			return;
 		m_editor.want(p, uint8_t(v));
+		m_editor2.want(p, uint8_t(v));
 		m_shown[p].store(uint8_t(v));
 	}
 
@@ -766,14 +881,23 @@ protected:
 			std::memset(outL, 0, sizeof(float) * frames);
 			std::memset(outR, 0, sizeof(float) * frames);
 			m_midi.drop();
+			m_dualMix = 0.0f;
 			publishPanel(nullptr, frames);
 			return;
+		}
+		// DUAL: a second unit, on the right channel.
+		Machine *const m2 = m_unit2 && m_unit2->rate == m_hostRate ? m_unit2.get() : nullptr;
+		if (m2 != nullptr && m_unit2Fresh)
+		{
+			m_unit2Fresh = false;
+			joinUnit2(*m, *m2);
 		}
 
 		// MIDI goes to the unit's MIDI IN at its time in the block; the firmware reads it
 		// from its serial port byte by byte, as from a cable.  SysEx (the stock firmware
 		// ignores it) and real-time bytes stay out: they would only hold up the line.
 		const double t0 = m->now();
+		const double t20 = m2 != nullptr ? m2->now() : 0.0;
 		const uint32_t own = m_midi.collect(frames, m_hostRate);
 		for (uint32_t i = 0, o = 0; i < midiEventCount || o < own; )
 		{
@@ -803,31 +927,56 @@ protected:
 			const double t = t0 + double(frame) / m_hostRate;
 			for (uint32_t b = 0; b < size; b ++)
 				m->core.midi_in(t, data[b]);
+			if (m2 != nullptr)
+				for (uint32_t b = 0; b < size; b ++)
+					m2->core.midi_in(t20 + double(frame) / m_hostRate, data[b]);
+			m_held.see(data, size);
 			m_midiSeen = true;
 		}
 
 		if (const int n = m_programRequest.exchange(-1); n >= 0)
 		{
 			m_editor.forget();
+			m_editor2.forget();
 			selectProgram(*m, unsigned(n));
+			if (m2 != nullptr)
+				selectProgram(*m2, unsigned(n));
 		}
 		if (const int n = m_writeRequest.exchange(-1); n >= 0)
-			writeProgram(*m, unsigned(n));
+			writeProgram(*m, m2, unsigned(n));
 		if (m_bankPending.load())
-			applyBank(*m);
+			applyBank(*m, m2);
+
+		// TUNE: with DUAL, the first unit a little flat and the second a little sharp.
+		const float tune = m_tuneCents.load();
+		const bool detune = m2 != nullptr && m_dual.load();
+		m->core.set_analog(kAnTune, tuneReading(tune - (detune ? kDualDetuneCents : 0.0f)));
+		if (m2 != nullptr)
+			m2->core.set_analog(kAnTune, tuneReading(tune + kDualDetuneCents));
 
 		for (uint32_t done = 0; done < frames; )
 		{
 			const uint32_t n = std::min<uint32_t>(frames - done, kSlice);
 			m_editor.tick(*m);
 			m->run(outL + done, n);
+			if (m2 != nullptr)
+			{
+				m_editor2.tick(*m2);
+				m2->run(outR + done, n);
+			}
 			done += n;
 		}
+		// The right channel fades from the first unit to the second and back (0.1 s).
+		const float mixTo = m2 != nullptr && m_dual.load() ? 1.0f : 0.0f;
+		const float mixStep = float(10.0 / m_hostRate);
 		for (uint32_t i = 0; i < frames; i ++)
 		{
 			m_gain += (m_gainTarget - m_gain) * 0.001f;
-			outL[i] *= m_gain;
-			outR[i] = outL[i];
+			if (m_dualMix != mixTo)
+				m_dualMix = mixTo > m_dualMix ? std::min(mixTo, m_dualMix + mixStep) : std::max(mixTo, m_dualMix - mixStep);
+			const float l = outL[i], r = m2 != nullptr ? outR[i] : l;
+			outL[i] = l * m_gain;
+			outR[i] = (l + (r - l) * m_dualMix) * m_gain;
 		}
 
 		readBack(*m, frames);
@@ -859,19 +1008,25 @@ private:
 
 	/// The edit buffer into user program n (what WRITE does on the unit), then that program
 	/// selected, so that the firmware's number is n.
-	void writeProgram(Machine &m, unsigned n)
+	/// The second unit (DUAL) gets the first one's edit buffer: both store the same sound.
+	void writeProgram(Machine &m, Machine *m2, unsigned n)
 	{
 		const uint16_t to = programAddress(n);
-		for (unsigned p = 0; p < kNumProgParams; p ++)
-			m.poke(uint16_t(to + p), m.peek(uint16_t(kEditBuffer + p)));
+		for (Machine *u : { &m, m2 })
+			if (u != nullptr)
+			{
+				for (unsigned p = 0; p < kNumProgParams; p ++)
+					u->poke(uint16_t(to + p), m.peek(uint16_t(kEditBuffer + p)));
+				selectProgram(*u, n);
+			}
 		m_editor.forget();
-		selectProgram(m, n);
+		m_editor2.forget();
 		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
 	}
 
-	/// A loaded bank file into the battery RAM.  A user program being played is loaded
-	/// again, so that what sounds is what the file holds.
-	void applyBank(Machine &m)
+	/// A loaded bank file into the battery RAM (of both units, with DUAL).  A user program
+	/// being played is loaded again, so that what sounds is what the file holds.
+	void applyBank(Machine &m, Machine *m2)
 	{
 		std::unique_lock<std::mutex> lock(m_bankLock, std::try_to_lock);
 		if (!lock.owns_lock())
@@ -880,16 +1035,49 @@ private:
 		size_t n = size_t(m_bankCount) * kNumProgParams;
 		if (m_bankIn.size() > kBankBytes)
 			n = m_bankIn.size();                // a tape's: one byte more
-		for (size_t i = 0; i < n; i ++)
-			m.poke(uint16_t(to + i), m_bankIn[i]);
-		m_bankPending.store(false);
 		const uint8_t current = m.peek(kVvProgram);
-		if (current >= kFirstUserProgram && current < kFirstUserProgram + m_bankCount)
+		const bool reload = current >= kFirstUserProgram && current < kFirstUserProgram + m_bankCount;
+		for (Machine *u : { &m, m2 })
+			if (u != nullptr)
+			{
+				for (size_t i = 0; i < n; i ++)
+					u->poke(uint16_t(to + i), m_bankIn[i]);
+				if (reload)
+					selectProgram(*u, current);
+			}
+		m_bankPending.store(false);
+		if (reload)
 		{
 			m_editor.forget();
-			selectProgram(m, current);
+			m_editor2.forget();
 		}
 		m_snapshotAccum = uint32_t(kNvramSnapshotSeconds * m_hostRate);    // save it soon
+	}
+
+	/// A second unit that has just come up (DUAL) takes over what the first one has now:
+	/// banks A and B, the program and its edits, the keys held.  It booted from a snapshot
+	/// that may be some time old.
+	void joinUnit2(Machine &m, Machine &m2)
+	{
+		const uint16_t to = programAddress(kFirstUserProgram);
+		for (size_t i = 0; i < kBankBytes; i ++)
+			m2.poke(uint16_t(to + i), m.peek(uint16_t(to + i)));
+		m_editor2.restart();
+		const uint8_t program = m.peek(kVvProgram);
+		if (m2.peek(kVvProgram) != program)
+		{
+			selectProgram(m2, program);
+			m_editor2.holdOff(m2.now() + 0.1);
+		}
+		// The first unit's edit buffer, or what its editor is still bringing there (m_shown
+		// is not filled yet right after a boot).
+		const uint64_t dirty = m_editor.dirty();
+		for (unsigned p = 0; p < kNumProgParams; p ++)
+			m_editor2.want(p, dirty >> p & 1 ? m_editor.wanted(p) : m.peek(uint16_t(kEditBuffer + p)));
+		m_held.replay([&m2](const uint8_t *d, uint32_t n) {
+			for (uint32_t b = 0; b < n; b ++)
+				m2.core.midi_in(m2.now(), d[b]);
+		});
 	}
 
 	/// What the firmware now has: the panel's values, the session, the battery RAM.
@@ -1025,10 +1213,19 @@ private:
 		for (;;)
 		{
 			m_workCv.wait(lock, [this] {
-				return m_quit || m_bootWanted || !m_romFile.empty() || !m_bankVerb.empty() || !m_tapeVerb.empty();
+				return m_quit || m_bootWanted || m_dualChanged || !m_romFile.empty() || !m_bankVerb.empty()
+					|| !m_tapeVerb.empty();
 			});
 			if (m_quit)
 				return;
+			if (m_dualChanged)
+			{
+				m_dualChanged = false;
+				lock.unlock();
+				updateUnit2();
+				lock.lock();
+				continue;
+			}
 			if (!m_tapeVerb.empty())
 			{
 				const std::string verb = m_tapeVerb, path = m_tapePath;
@@ -1087,14 +1284,11 @@ private:
 		}
 		const int prog = r.program();
 
-		auto m = std::make_unique<Machine>();
-		m->rate = m_bootRate.load();
 		const auto &mask = r.found[0].data;
 		const auto &program = r.found[size_t(prog)].data;
-		m->core.loadMaskRom(mask.data(), mask.size());
-		m->core.loadProgramRom(program.data(), program.size());
-		m_romMask = mask;               // for a tape job's second unit
+		m_romMask = mask;               // for a tape job's unit, and DUAL's
 		m_romProgram = program;
+		std::vector<uint8_t> nvram;
 		std::string banksFrom;
 		{
 			// No session's battery RAM: a new instance.  It starts with the banks the user
@@ -1117,9 +1311,50 @@ private:
 				}
 			}
 			if (m_haveNvram)
-				m->core.loadNvram(m_nvram.data(), m_nvram.size());
+				nvram = m_nvram;
 		}
-		m->voices = std::make_unique<alesias::AX80Voices>(m->rate);
+		const double rate = m_bootRate.load();
+		const bool dual = m_dual.load();
+		const float tune = m_tuneCents.load();
+		auto m = startUnit(mask, program, nvram, rate, session, alesias::Tuning(), 0.0,
+		                   tune - (dual ? kDualDetuneCents : 0.0f));
+		std::unique_ptr<Machine> m2;
+		if (dual)
+		{
+			const SecondUnit u = secondUnit();
+			m2 = startUnit(mask, program, nvram, rate, session, u.tuning, u.extraSeconds, tune + kDualDetuneCents);
+		}
+
+		{
+			std::lock_guard<std::mutex> lock(m_machineLock);
+			std::swap(m_machine, m);
+			std::swap(m_unit2, m2);
+			m_unit2Fresh = m_unit2 != nullptr;
+			m_editor.forget();
+			m_editor2.forget();
+			m_running.store(true);
+		}
+		m.reset();                              // the old machines, outside the lock
+		m2.reset();
+		setStatus(std::string("AX-80 ") + kKnown[prog].what + " running.  ROMs from " + pstr(r.where) + banksFrom);
+	}
+
+	/// One unit, powered on and run flat out in emulated time until it listens to MIDI;
+	/// then the session's program and its edits, so that the host's first notes meet the
+	/// sound that was saved.  `tuning` and `extraSeconds` (switched on that much earlier)
+	/// make DUAL's second unit a unit of its own.
+	std::unique_ptr<Machine> startUnit(const std::vector<uint8_t> &mask, const std::vector<uint8_t> &program,
+		const std::vector<uint8_t> &nvram, double rate, const Session &session,
+		const alesias::Tuning &tuning, double extraSeconds, float cents)
+	{
+		auto m = std::make_unique<Machine>();
+		m->rate = rate;
+		m->core.set_analog(kAnTune, tuneReading(cents));
+		m->core.loadMaskRom(mask.data(), mask.size());
+		m->core.loadProgramRom(program.data(), program.size());
+		if (!nvram.empty())
+			m->core.loadNvram(nvram.data(), nvram.size());
+		m->voices = std::make_unique<alesias::AX80Voices>(rate, tuning);
 		alesias::AX80Voices *const v = m->voices.get();
 		m->core.set_event_sink([v](const alesias::Event &e) {
 			if (e.kind != alesias::Event::TAPE_OUT)
@@ -1127,8 +1362,6 @@ private:
 		});
 		m->core.power_on();
 
-		// Power-on in emulated time, flat out; then the session's program and its edits, so
-		// that the host's first notes meet the sound that was saved.
 		std::vector<float> scratch(kSlice);
 		Editor editor;
 		auto runFor = [&](double seconds, bool edit) {
@@ -1140,7 +1373,7 @@ private:
 				m->run(scratch.data(), kSlice);
 			}
 		};
-		runFor(kBootSeconds, false);
+		runFor(kBootSeconds + extraSeconds, false);
 		if (session.valid)
 		{
 			selectProgram(*m, session.program);
@@ -1151,15 +1384,84 @@ private:
 			for (int i = 0; i < 400 && editor.dirty(); i ++)
 				runFor(0.005, true);
 		}
+		return m;
+	}
 
+	// ---- DUAL: a second unit, on the worker thread -------------------------------------
+
+	/// What makes the second unit another AX-80 and not a copy of the first: switched on at
+	/// another moment (the firmware's LFOs, envelope ticks and CV refresh fall elsewhere
+	/// against the notes, and with them the counters' phases), its master crystal a little
+	/// off (+-15..60 ppm: the two drift slowly against each other), its own parts
+	/// (Tuning::unitSeed).  New ones every time it is switched on, as with a real unit.
+	struct SecondUnit { alesias::Tuning tuning; double extraSeconds; };
+
+	SecondUnit secondUnit()
+	{
+		std::random_device rd;
+		std::seed_seq seq { rd(), rd(), uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()),
+		                    uint32_t(reinterpret_cast<uintptr_t>(this)) };
+		std::mt19937 g(seq);
+		SecondUnit u;
+		u.tuning.unitSeed = uint32_t(g()) | 1u;
+		const double ppm = std::uniform_real_distribution<double>(15.0, 60.0)(g) * ((g() & 1) ? 1.0 : -1.0);
+		u.tuning.masterClockHz *= 1.0 + ppm * 1e-6;
+		u.extraSeconds = std::uniform_real_distribution<double>(0.0, 2.0)(g);
+		d_stdout("Acacia's Axe: DUAL's second unit: %+.1f ppm, on %.3f s earlier, parts %08x",
+		         ppm, u.extraSeconds, unsigned(u.tuning.unitSeed));
+		return u;
+	}
+
+	/// DUAL switched: the second unit started from what the first one has, or dropped once
+	/// the right channel has faded back to the first.
+	void updateUnit2()
+	{
+		if (!m_dual.load())
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(150));
+			if (m_dual.load())
+				return;
+			std::unique_ptr<Machine> old;
+			{
+				std::lock_guard<std::mutex> lock(m_machineLock);
+				old.swap(m_unit2);
+			}
+			if (old != nullptr)
+				setStatus("DUAL off: the second unit is switched off.");
+			return;
+		}
 		{
 			std::lock_guard<std::mutex> lock(m_machineLock);
-			std::swap(m_machine, m);
-			m_editor.forget();
-			m_running.store(true);
+			if (m_unit2 != nullptr || m_machine == nullptr)
+				return;                         // there, or the next boot makes it
 		}
-		m.reset();                              // the old machine, outside the lock
-		setStatus(std::string("AX-80 ") + kKnown[prog].what + " running.  ROMs from " + pstr(r.where) + banksFrom);
+		if (!m_running.load() || m_romMask.empty())
+			return;
+		Session s;
+		s.valid = m_haveSession.load();
+		s.program = m_program.load();
+		for (unsigned p = 0; p < kNumProgParams; p ++)
+			s.values[p] = m_shown[p].load();
+		std::vector<uint8_t> nvram;
+		{
+			std::lock_guard<std::mutex> lock(m_nvramLock);
+			if (m_haveNvram)
+				nvram = m_nvram;
+		}
+		const SecondUnit u = secondUnit();
+		auto m2 = startUnit(m_romMask, m_romProgram, nvram, m_bootRate.load(), s, u.tuning, u.extraSeconds,
+		                    m_tuneCents.load() + kDualDetuneCents);
+		{
+			std::lock_guard<std::mutex> lock(m_machineLock);
+			if (m_dual.load() && m_unit2 == nullptr && m_machine != nullptr)
+			{
+				m_unit2.swap(m2);
+				m_unit2Fresh = true;
+			}
+		}
+		if (m2 == nullptr)
+			setStatus("DUAL on: a second unit plays on the right channel.");
+		m2.reset();     // switched off meanwhile, or a boot made one: outside the lock
 	}
 
 	// ---- bank files, on the worker thread ------------------------------------------------
@@ -1542,6 +1844,16 @@ private:
 	std::unique_ptr<Machine> m_machine;
 	std::atomic<bool> m_running { false }, m_activated { false };
 	Editor m_editor;
+	// DUAL: the second unit (under m_machineLock, as the first), its editor (the same
+	// values wanted, its own progress), the right channel's fade to it.
+	std::unique_ptr<Machine> m_unit2;
+	bool m_unit2Fresh = false;                  // just started: joinUnit2() first
+	Editor m_editor2;
+	std::atomic<bool> m_dual { false };
+	std::atomic<float> m_tuneCents { 0.0f };
+	bool m_dualChanged = false;                 // for the worker, under m_workLock
+	float m_dualMix = 0.0f;
+	HeldNotes m_held;                           // audio thread
 	std::atomic<uint8_t> m_shown[kNumProgParams];
 	std::atomic<uint8_t> m_program { 0 };
 	std::atomic<bool> m_haveSession { false };

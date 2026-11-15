@@ -19,7 +19,9 @@ enum Params : uint32_t
 	kParamVolume = 0,           ///< dB, after the voice model
 	kParamProgFirst,            ///< the 45 program parameters, in the unit's numbering (1..45)
 	kParamProgEnd = kParamProgFirst + 45,
-	kParamCount = kParamProgEnd
+	kParamDual = kParamProgEnd, ///< 0/1: a second unit on the right channel (not original)
+	kParamTune,                 ///< cents, -50..+50: the unit's TUNE pot
+	kParamCount
 };
 
 constexpr unsigned kNumProgParams = 45;

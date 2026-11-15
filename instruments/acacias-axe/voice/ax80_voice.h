@@ -59,6 +59,12 @@ struct Tuning
 	double hpfMaxHz        = 2000.0;
 	double hpfThreshold    = 0.6 / 5.0;
 	double outputGain      = 0.5;
+	// A unit of its own (the plugin's DUAL: the second unit).  0 = the nominal unit, as
+	// always.  Any other value seeds what differs from one unit to the next: the circuit
+	// noise, the CD4013 sub flip-flops' state at power-on, and each voice's component
+	// tolerances (ramp slopes, slice level, CEM3372 cutoff and gain), scaled by `tolerance`.
+	uint32_t unitSeed      = 0;
+	double tolerance       = 1.0;       ///< 1 = a guess at a typical spread (not measured)
 };
 
 class AX80Voices

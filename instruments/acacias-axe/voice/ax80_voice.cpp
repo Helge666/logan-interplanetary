@@ -139,7 +139,41 @@ struct Voice
 	double s[4] = {};              // filter stage states (TPT integrators)
 	double dcA = 0.0, dcB = 0.0;   // input coupling (10 uF into the CEM's 1k/900R)
 	uint32_t noise = 1;            // LCG for the circuit noise
+
+	// This voice's tolerances (Tuning::unitSeed); the nominal values leave every sample
+	// exactly as it was without them.
+	double slope1 = 1.0, slope2 = 1.0;  // ramp slope (KB-CV integrator: R, C, NJM4558)
+	double slice = 0.0;            // DCO1's slice comparator offset, of the nominal ramp
+	double vcfOct = 0.0;           // CEM3372 cutoff offset, octaves
+	double vcaGain = 1.0;          // CEM3372 final VCA gain
 };
+
+// splitmix64: the tolerances of a unit from its seed (any seed gives the same unit again).
+struct UnitRandom
+{
+	uint64_t s;
+	uint64_t next()
+	{
+		uint64_t z = (s += 0x9e3779b97f4a7c15ull);
+		z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+		z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+		return z ^ (z >> 31);
+	}
+	double uniform() { return double(next() >> 11) * (1.0 / 9007199254740992.0); }
+	/// Normal, sigma 1, cut at +-2.5 (a part outside that would have been sorted out).
+	double normal()
+	{
+		const double u1 = std::max(uniform(), 1e-12), u2 = uniform();
+		return std::clamp(std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * kPi * u2), -2.5, 2.5);
+	}
+};
+
+// Spreads at Tuning::tolerance 1 (one sigma).  Guesses, to be judged by ear; whether the
+// voice board trims any of them per voice is not checked yet.
+constexpr double kSlopeSigma = 0.01;       // 1 % (resistor, capacitor)
+constexpr double kSliceSigma = 0.005;      // comparator offset against a 1.0 ramp
+constexpr double kVcfOctSigma = 0.03;      // about 2 % of cutoff
+constexpr double kVcaDbSigma = 0.2;
 
 } // namespace
 
@@ -183,6 +217,21 @@ struct AX80Voices::Impl
 		}
 		for (double &c : fir) c /= sum;
 		for (int i = 0; i < kVoices; i++) v[i].noise = 0x9e3779b9u * uint32_t(i + 1);
+		if (t.unitSeed != 0)
+		{
+			UnitRandom r { 0x41583830ull ^ (uint64_t(t.unitSeed) << 32) };
+			const double k = t.tolerance;
+			for (Voice &vo : v)
+			{
+				vo.noise = uint32_t(r.next()) | 1u;
+				vo.sub = (r.next() >> 40) & 1;         // the flip-flop as it came up
+				vo.slope1 = 1.0 + k * kSlopeSigma * r.normal();
+				vo.slope2 = 1.0 + k * kSlopeSigma * r.normal();
+				vo.slice = k * kSliceSigma * r.normal();
+				vo.vcfOct = k * kVcfOctSigma * r.normal();
+				vo.vcaGain = std::pow(10.0, k * kVcaDbSigma * r.normal() / 20.0);
+			}
+		}
 		for (Voice &vo : v)
 		{
 			vo.vcf_s.set(1000.0 / (2.0 * kPi * t.cvSmoothMs), fs);
@@ -255,7 +304,8 @@ struct AX80Voices::Impl
 		// --- DCO1: counter edges, ramp resets, pulse and sub ------------------------------
 		a.edges = 0;
 		a.advance(a.clk / fs, 0.0, 1.0);
-		const double s1 = a.kbcv * rate_ref;
+		const double s1 = a.kbcv * rate_ref * vo.slope1;
+		pw_thr += vo.slice;
 		double f_prev = 0.0;
 		auto ramp1_segment = [&](double f_to) {
 			// pulse / sub edges where the ramp crosses the threshold inside [f_prev, f_to)
@@ -303,7 +353,7 @@ struct AX80Voices::Impl
 		else
 			b.advance(clocks2, 0.0, 1.0);
 
-		const double s2 = b.kbcv * rate_ref;
+		const double s2 = b.kbcv * rate_ref * vo.slope2;
 		f_prev = 0.0;
 		auto ramp2_segment = [&](double f_to) {
 			if (!vo.pulse2 && s2 > 0.0)
@@ -346,7 +396,7 @@ struct AX80Voices::Impl
 
 		// --- Filter: 4 TPT one-poles, global feedback, tanh at the input ------------------
 		const double vcf = vo.vcf_s(vo.vcf_word);
-		const double fc = std::min(t.vcfLowHz * std::exp2(t.vcfOctaves * vcf), 0.42 * fs);
+		const double fc = std::min(t.vcfLowHz * std::exp2(t.vcfOctaves * vcf + vo.vcfOct), 0.42 * fs);
 		const double g = std::tan(kPi * fc / fs);
 		const double G = g / (1.0 + g);
 		const double k = t.resMax * (cv[2][1] / 65535.0);
@@ -374,7 +424,7 @@ struct AX80Voices::Impl
 		// --- Final VCA: linear current gain, off below ~85 mV -----------------------------
 		const double vca = vo.vca_s(vo.vca_word);
 		const double gain = std::max(0.0, (vca - t.vcaOffset) / (1.0 - t.vcaOffset));
-		return u * gain;
+		return u * gain * vo.vcaGain;
 	}
 
 	double hpf_sample(double x)

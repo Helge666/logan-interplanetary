@@ -55,6 +55,15 @@ The faders have no caps: as on the unit, a red line under a fader marks the para
 touched (the first one at the start). A fader being moved takes over the display: its value,
 number and name, until 5 s after it is let go.
 
+TUNE (the knob left of the display, ±50 cent) is the unit's own pot, the A/D input AN7: the
+firmware reads it and moves every divisor. DUAL (in the bar at the bottom; the host's
+parameter "Dual") runs a second unit, firmware and voices, on the right channel. It gets
+everything the first one gets (MIDI, programs, edits, writes, banks). It differs by its
+power-on moment, its master crystal, its parts (`Tuning::unitSeed` in `voice/`) and its
+tune: the first unit plays 3 cent flat, the second 3 cent sharp. Switched on while playing,
+it boots on the worker, then takes the first unit's banks, program, edits and held keys;
+the right channel fades over. ROADMAP.md, phase 4, has the details.
+
 Banks A and B (the 64 user programs, written with WRITE) are kept in the host's session with
 the rest of the battery RAM. The browser saves them to a file and loads them back
 (`.axbank`, format in `plugin/AxeShared.hpp`; a battery-RAM image of 4 KB loads too).

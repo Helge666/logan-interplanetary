@@ -158,8 +158,10 @@ Measured by running the firmware in `core/` (14.11.2026); `tools/ax80_trace` rep
 ### Against the publicsamples recordings (14.11.2026)
 
 41 user patches of a real unit, 44.1 kHz; their patch data is unknown.
-- **Tuning:** within ±1.5 cent over three octaves (the unit was tuned with TUNE); the
-  model's C4 is 260.7 Hz (-6 cent), since its TUNE pot sits at mid-scale.
+- **Tuning:** within ±1.5 cent over three octaves (the unit was tuned with TUNE). The
+  model's C4 was 260.7 Hz (-6 cent) with its TUNE pot at 0x70 (2.2 V). TUNE (IC2 AN7) is
+  read all the time and moves every DCO divisor: 0x00 -50.0 cent, 0x80 -0.1, 0xFF +49.2,
+  in steps of 0.4 to 0.9 cent; the plugin's TUNE 0 is 0x80.
 - **Sawtooth:** rising ramp, sharp drop, as modelled. The resonance rings after each drop.
 - **Square tops** droop as through a 40-60 Hz first-order high-pass (Wobble Square); the
   model gives 19 Hz with the HPF at 0. The patch's own HPF setting is unknown, so this is

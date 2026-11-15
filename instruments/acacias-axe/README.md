@@ -37,6 +37,11 @@ the unit, but some analog values are still estimates.
 - **The cassette interface**, with WAV files for tapes: load an old AX-80 tape recording,
   verify it, or save your banks to a tape the real unit can read. The unit's own routines
   do it, about 20 times faster than real time.
+- **DUAL** (not on the unit): a second AX-80 on the right channel, for the width of two
+  units side by side. It has parts of its own, a crystal a little off, was switched on at
+  another moment, and is tuned 3 cents sharp while the first is 3 cents flat. It plays
+  what the first one plays. It takes twice the CPU, and summed to mono some sounds turn a
+  little hollow, as two real units would.
 
 Formats: VST3, CLAP and a standalone program on Windows (64-bit); VST3, CLAP and a JACK
 standalone on Linux. No macOS build.
@@ -54,6 +59,8 @@ standalone on Linux. No macOS build.
 
 ## Playing
 
+- **TUNE**, the knob left of the display, is the unit's own: ±50 cents (double-click: 0).
+- **DUAL**, at the bottom of the panel: on and off at any time; notes held go on.
 - **Programs:** the arrows beside the display, or the cursor keys up and down, step through
   them. A click on the program number opens the browser; a click on a program there plays it.
 - **Writing a sound:** WRITE, then click the slot in bank A or B. Esc cancels.
@@ -72,8 +79,8 @@ Windows key are left to the DAW.
   builds build but have seen little or no use. Reports welcome.
 - Some analog values (filter drive, resonance range and more) are estimates, judged by ear;
   there was no unit to measure.
-- The two instances of a stereo pair sound alike: the model is deterministic, so a second
-  instance panned to the other side gives a louder mono, not the width of two units.
+- Two instances of the plugin panned apart sound alike (the model is deterministic): for
+  stereo, use DUAL.
 - Names with umlauts and other characters beyond ASCII cannot be typed in the VST3 (DPF's
   VST3 wrapper drops them); the CLAP and the standalone take them.
 - The stock firmware ignores SysEx, so the plugin does too.

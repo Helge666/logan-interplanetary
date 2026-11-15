@@ -54,6 +54,7 @@ static void apply_tuning(alesias::Tuning &t, const char *spec)
 		{ "vcaOffset", &t.vcaOffset }, { "cvSmoothMs", &t.cvSmoothMs }, { "noiseLevel", &t.noiseLevel },
 		{ "hpfMinHz", &t.hpfMinHz }, { "hpfMaxHz", &t.hpfMaxHz },
 		{ "hpfThreshold", &t.hpfThreshold }, { "outputGain", &t.outputGain },
+		{ "tolerance", &t.tolerance },
 	};
 	std::istringstream ss(spec);
 	std::string item;
