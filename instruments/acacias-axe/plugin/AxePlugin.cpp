@@ -525,7 +525,7 @@ protected:
 	const char *getMaker() const override { return "LOGAN Interplanetary"; }
 	const char *getLicense() const override { return "GPL-3.0-or-later"; }
 	const char *getHomePage() const override { return "https://github.com/Helge666/logan-interplanetary/tree/main/instruments/acacias-axe"; }
-	uint32_t getVersion() const override { return d_version(0, 1, 0); }
+	uint32_t getVersion() const override { return d_version(0, 2, 0); }
 	int64_t getUniqueId() const override { return d_cconst('L', 'A', 'x', '8'); }
 	const char *getDescription() const override
 	{

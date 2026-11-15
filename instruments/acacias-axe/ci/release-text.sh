@@ -85,6 +85,8 @@ included.
 - The cassette interface with WAV files: load old AX-80 tapes, verify, save banks to a tape
   a real unit can read, about 20 times faster than real time.
 - Cursor up/down step through the programs.
+- The unit's pots (TUNE, OUTPUT, PITCH BEND, MODULATION) and its M.WHEEL OSC/VCF keys.
+- DUAL: a second AX-80 of its own on the right channel.
 
 ## How well tested
 

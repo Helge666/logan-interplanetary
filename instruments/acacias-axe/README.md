@@ -17,7 +17,7 @@ the cassette interface.
 
 You need your own ROM images. **This repository contains no Akai data and never will.**
 
-**[Download Acacia's Axe](https://github.com/Helge666/logan-interplanetary/releases/tag/acacias-axe-v0.1.0)**
+**[Download Acacia's Axe](https://github.com/Helge666/logan-interplanetary/releases/tag/acacias-axe-v0.2.0)**
 (Windows and Linux zips), or build it from source ([DEVELOPING.md](DEVELOPING.md)).
 
 **Status: 0.1.0, early.** It plays and the factory programs sound right to an ear that knew
