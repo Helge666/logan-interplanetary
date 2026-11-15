@@ -27,7 +27,7 @@
 #define DISTRHO_PLUGIN_WANT_FULL_STATE  1
 
 #define DISTRHO_UI_USE_NANOVG           1
-// Design units 1240 x 600 (AxeUI.cpp), both sides divisible by 4 so that every Windows
+// Design units 1144 x 600 (AxeUI.cpp), both sides divisible by 4 so that every Windows
 // scaling in quarter steps gives whole pixels (Ostrich 220's lesson with Cubase).
 #define DISTRHO_UI_DEFAULT_WIDTH        1144
 #define DISTRHO_UI_DEFAULT_HEIGHT       600
