@@ -92,6 +92,24 @@ A score line is `<seconds> <hex MIDI bytes>`, e.g. `1.0 90 3c 64`; `<seconds> ke
 presses a panel key, `<seconds> an 6 80` sets an A/D input (`tools/common/ax80_score.h`). Programs 00-1F are the 32
 factory presets in the EPROM. Stock firmware ignores SysEx.
 
+## CI and releases
+
+`.github/workflows/build.yml` (copied from Ostrich != Emu) builds Acacia's Axe on GitHub for
+Linux and Windows, runs a smoke test without ROMs and packs the zips; its steps are the
+scripts in `tools/ci/`, which run on the build host as well. What is particular to this
+instrument is in `ci/`: `ci.conf`, `licenses.sh` and `release-text.sh` (INSTALL.txt and the
+release notes; what is new in a version goes to `ci/changes/<version>.md`).
+
+| Event | What runs |
+|---|---|
+| push to `main` | the build, if anything outside Markdown changed here or outside `instruments/` |
+| tag `acacias-axe-preview-1.2.3` | the build and the release notes, no release (the dry run) |
+| tag `acacias-axe-v1.2.3` | the build, then a GitHub release with the zips |
+
+A release: raise `d_version` in `plugin/AxePlugin.cpp`, point the README's download link at
+the new tag, write `ci/changes/<version>.md`, commit, then tag and push the tag. The version
+in the tag must be the one in the source, or the run fails.
+
 ## What is known so far
 
 - The voice is analog: one CEM3372 per voice (mixer, 4-pole low-pass, VCA), sawtooth shaping
